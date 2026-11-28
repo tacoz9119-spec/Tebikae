@@ -604,7 +604,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.26';
+var VERSION='1.27';
 var NARROW=window.matchMedia('(max-width: 759px)');
 function $(id){ return document.getElementById(id); }
 var app=$('app'), rowsEl=$('rows'), outline=$('outline'), mt=$('mt'), mb=$('mb'), mcol=$('mcol'), mscroll=$('mscroll'), ftools=$('ftools'), ov=$('ov'), sheet=$('sheet');
@@ -1253,7 +1253,7 @@ function syncSection(s){
       var out=btn('ログアウト','', signOutNow); out.disabled=syncBusy; var ob=el('div','pbtns'); ob.append(out); box.append(ob);
       return;
     }
-    box.append(el('p','small','Hongaki・Kouseiと同じメールアドレスとパスワードでログインすると、iPhone・iPad・Macの間でメモを同期できます。ログインしなくても、この端末には保存されます。'));
+    box.append(el('p','small','ログインすると、ほかの端末と同期します。'));
     box.append(el('p','small syst','今の状態：'+statusInfo().text));
     var f=el('div','sform');
     var mail=document.createElement('input'); mail.type='email'; mail.id='si-mail'; mail.autocomplete='username'; mail.placeholder='メールアドレス'; mail.setAttribute('aria-label','メールアドレス'); mail.value=mv; mail.autocapitalize='off'; mail.spellcheck=false;
