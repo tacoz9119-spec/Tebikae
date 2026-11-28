@@ -406,7 +406,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
    文字を1px上げる調整はしない（Noto Sans JP はもともと少し上に描かれるため）
    例外（今のまま）：メモの中身（名前・本文・項目と項目の行・印・開閉）、メモの一覧の行（指で操作する端末で大きくする）、
    2行の文字が入るものの高さ、枠が見えない部品（つまみ・下線の文字）、小さな記号（項目数の印・⌄・B I S）、アプリ名、
-   iPhone のキーボードの上の道具、iPhone の上の帯（39）、iPhone のカテゴリのタブ（下線のタブ。高さと文字だけ基準） */
+   iPhone のキーボードの上の道具、iPhone のカテゴリのタブ（下線のタブ。高さと文字だけ基準） */
 /* 文字のボタン */
 .btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.sheet.panel .btn{min-height:32px;padding:0 12px;border-radius:6px;font-size:14px}
 .chip{height:auto;padding:0 8px 0 12px}
@@ -470,9 +470,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* 角の丸み */
 .sheet,.sheet.panel{border-radius:14px}
 .vprev{border-radius:10px}
-/* 上の帯：Mac・iPad は55（32のボタン＋上下11）、iPhone は例外の39（32のボタン＋上下3） */
+/* 上の帯：どの端末でも55（32のボタン＋上下11＋下の線1）。iPhone も同じ（1.28） */
 @media (min-width:760px){ #top{padding-block:11px} }
-@media (max-width:759px){ #top{padding-block:3px} }
+@media (max-width:759px){ #top{padding-block:11px} }
 @media (pointer:coarse){ .si{min-height:32px;font-size:14px} .dash{min-height:32px} .archlink{min-height:32px} .btn{min-height:32px;font-size:14px} .rbtn{min-height:32px;font-size:14px} .qform input{height:32px;padding:0 10px;border-radius:8px} .qform .go{width:32px;height:32px;border-radius:8px} .ib{width:32px;height:32px;border-radius:6px} }
 @media (max-width:759px){ .ib{width:32px;height:32px;border-radius:6px} }
 /* 道具の帯が1行に収まるように、メモの一覧の欄の幅を画面の幅に合わせる（ボタンは縮めない） */
@@ -502,6 +502,16 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.chip span,.tb button,.toast button,.sb .n,.sheet .sb .n,.sheet.panel .btn,.sheet.panel .seg button,.sheet.panel .sb .n{font-size:13px}
 .linkish,.sheet.panel .linkish{font-size:12px}
 .tog{font-size:12px}
+/* iPhone：メモを開いたときの見出しの帯も55（上の帯と同じ高さ）。中の部品は上下の真ん中 */
+@media (max-width:759px){ .mhead{min-height:55px} }
+/* カテゴリの名前のボタン（メモの列の見出し・iPhone の題名の上）はなくす。カテゴリを移すのは、一覧の行の「移す」・右クリック・「…」・つまみで左の列へ（1.31） */
+#chip,#chip2{display:none!important}
+/* Mac・iPad：メモの列の見出しも、ほかの2つの列と同じ43 */
+@media (min-width:760px){ .mhead{min-height:43px} #side .ph,#listCol .ph{padding-top:11px;padding-bottom:9px} .lhead::before{top:14px} }
+/* つまみで掴んだメモを左の列のカテゴリ・アーカイブへ運ぶとき（横の広い画面のみ） */
+.row.dragging.away{opacity:.4;box-shadow:none}
+.dragghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;display:flex;align-items:center;max-width:260px;height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);box-shadow:0 8px 22px var(--shadow);color:var(--fg);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.si.drop,.archlink.drop{background:var(--weak);color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--mark);border-radius:8px}
 </style>
 </head>
 <body>
@@ -604,8 +614,10 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.27';
+var VERSION='1.32';
 var NARROW=window.matchMedia('(max-width: 759px)');
+/* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
+var WIDE=window.matchMedia('(min-width: 1100px)');
 function $(id){ return document.getElementById(id); }
 var app=$('app'), rowsEl=$('rows'), outline=$('outline'), mt=$('mt'), mb=$('mb'), mcol=$('mcol'), mscroll=$('mscroll'), ftools=$('ftools'), ov=$('ov'), sheet=$('sheet');
 
@@ -1342,7 +1354,7 @@ function renderList(){
     var msg = S.sel==='archive' ? 'アーカイブしたメモはありません。' : S.sel==='inbox' ? '未分類のメモはありません。' : 'このカテゴリのメモはありません。';
     rowsEl.append(el('p','empty',msg)); return;
   }
-  var canMove=list.length>1;
+  var canMove=list.length>1 || (WIDE.matches && S.sel!=='archive');
   list.forEach(function(m){
     var act = S.sel==='inbox' ? ['移す','move'] : S.sel==='archive' ? ['戻す','unarch'] : null;
     wrap.append(memoRow(m, act, null, null, canMove));
@@ -1847,6 +1859,43 @@ $('qform').addEventListener('submit', function(e){
 
 /* メモの並べ替え：左のつまみをドラッグ（キーボードでは上下の矢印キー） */
 function viewList(){ return sortedMemos().filter(function(m){ return inCat(m, S.sel); }); }
+/* つまみで掴んだメモが一覧の列の左へ出たら、行は元の場所に薄く残し、メモの名前の札をマウス（指）について動かす。
+   左の列のカテゴリの上にあるときは、そのカテゴリに印を付ける（今のカテゴリには付けない） */
+function memoDragAway(d){
+  var lc=$('listCol').getBoundingClientRect();
+  if(d.x>=lc.left){
+    if(d.away){ d.away=false; d.r.classList.remove('away'); if(d.ghost){ d.ghost.remove(); d.ghost=null; } if(d.si){ d.si.classList.remove('drop'); d.si=null; } d.drop=null; }
+    return false;
+  }
+  if(!d.away){
+    d.away=true; d.target=null; d.pos=null; d.r.classList.add('away'); d.r.style.transform='';
+    d.rows.forEach(function(x){ if(x!==d.r) x.style.transform=''; });
+    var m=S.memos.get(d.id), g=el('div','dragghost', short((m && (m.title.trim() || m.body.trim().split('\n')[0])) || '無題のメモ'));
+    g.setAttribute('aria-hidden','true'); document.body.append(g); d.ghost=g;
+  }
+  d.ghost.style.transform='translate('+(d.x+14)+'px,'+(d.y+10)+'px)';
+  var hit=document.elementFromPoint(d.x, d.y), si=hit && hit.closest ? hit.closest('#side .si, #side .archlink') : null, cid=null;
+  /* アーカイブの上なら '#archive'（離すとアーカイブする。1.32） */
+  if(si && si.classList.contains('archlink')) cid='#archive';
+  else if(si){ var m2=S.memos.get(d.id); cid = si.dataset.sel==='inbox' ? '' : si.dataset.sel; if(!m2 || cid===memoCat(m2)){ si=null; cid=null; } }
+  if(si!==d.si){ if(d.si) d.si.classList.remove('drop'); if(si) si.classList.add('drop'); d.si=si; }
+  d.drop=cid;
+  return true;
+}
+function memoDragClear(d){
+  if(d.ghost){ d.ghost.remove(); d.ghost=null; }
+  if(d.si){ d.si.classList.remove('drop'); d.si=null; }
+  if(d.r) d.r.classList.remove('away');
+}
+/* 左の列のカテゴリの上で離したとき：そのカテゴリへ移す（「元に戻す」で取り消せる） */
+function moveMemoByDrag(id, cid){
+  var m=S.memos.get(id); if(!m) { renderList(); return; }
+  var old={ cat:m.cat, order:m.order };
+  m.cat=cid; m.order=minOrder()-1; touch(m); if(m.id===S.cur) snapNow(); render();
+  toast('「'+short(m.title.trim() || m.body.trim().split('\n')[0] || '無題のメモ')+'」を「'+catName(cid)+'」へ移しました', '元に戻す', function(){
+    m.cat=old.cat; m.order=old.order; touch(m); if(m.id===S.cur) snapNow(); render();
+  });
+}
 function reorderMemo(id, tid, pos){
   var group=viewList(), n=S.memos.get(id), t=S.memos.get(tid);
   if(!n || !t || id===tid) return;
@@ -1868,7 +1917,7 @@ rowsEl.addEventListener('pointerdown', function(e){
   var g=e.target.closest('.mgrip'); if(!g || mdrag || (e.button && e.button!==0)) return;
   e.preventDefault();
   var r=g.closest('.row');
-  mdrag={ id:g.dataset.grip, r:r, pid:e.pointerId, y0:e.clientY, y:e.clientY, sc0:rowsEl.scrollTop, target:null, pos:null, raf:0 };
+  mdrag={ id:g.dataset.grip, r:r, pid:e.pointerId, y0:e.clientY, y:e.clientY, x0:e.clientX, x:e.clientX, sc0:rowsEl.scrollTop, target:null, pos:null, raf:0, cat:WIDE.matches && S.sel!=='archive' && !S.q, away:false, drop:null, si:null, ghost:null };
   /* 動かし始めたときの各行の位置（一覧の中の高さ）を覚えておく */
   var all=Array.prototype.slice.call(rowsEl.querySelectorAll('.row[data-id]')), base=rowsEl.getBoundingClientRect().top-rowsEl.scrollTop;
   mdrag.rows=all; mdrag.from=all.indexOf(r);
@@ -1880,17 +1929,19 @@ rowsEl.addEventListener('pointerdown', function(e){
 });
 rowsEl.addEventListener('pointermove', function(e){
   if(!mdrag || e.pointerId!==mdrag.pid) return;
-  e.preventDefault(); mdrag.y=e.clientY; memoDragStep();
+  e.preventDefault(); mdrag.y=e.clientY; mdrag.x=e.clientX; memoDragStep();
   if(!mdrag.raf) mdrag.raf=requestAnimationFrame(memoAutoScroll);
 });
 function memoAutoScroll(){
-  if(!mdrag) return; mdrag.raf=0;
+  if(!mdrag || mdrag.away) { if(mdrag) mdrag.raf=0; return; } mdrag.raf=0;
   var r=rowsEl.getBoundingClientRect(), v=0;
   if(mdrag.y<r.top+48) v=-Math.ceil((r.top+48-mdrag.y)/6); else if(mdrag.y>r.bottom-48) v=Math.ceil((mdrag.y-(r.bottom-48))/6);
   if(v){ var before=rowsEl.scrollTop; rowsEl.scrollTop+=v; if(rowsEl.scrollTop!==before){ memoDragStep(); mdrag.raf=requestAnimationFrame(memoAutoScroll); } }
 }
 function memoDragStep(){
-  var d=mdrag, dy=d.y-d.y0+(rowsEl.scrollTop-d.sc0);
+  var d=mdrag;
+  if(d.cat && memoDragAway(d)) return;
+  var dy=d.y-d.y0+(rowsEl.scrollTop-d.sc0);
   d.r.style.transform='translateY('+dy+'px)';
   /* 動かしている行の真ん中が、ほかの行の真ん中を越えたら、その行をずらしてすき間を空ける */
   var cy=d.mid[d.from]+dy, to=d.from, i;
@@ -1908,6 +1959,8 @@ function endMemoDrag(apply){
   var d=mdrag; mdrag=null; if(!d) return;
   if(d.raf) cancelAnimationFrame(d.raf);
   document.body.classList.remove('nosel');
+  var dropTo=d.away ? d.drop : null; memoDragClear(d);
+  if(apply && dropTo!=null){ noRowClick=true; setTimeout(function(){ noRowClick=false; }, 400); if(dropTo==='#archive'){ var am=S.memos.get(d.id); if(am && !am.archived) archiveMemo(am); else renderList(); } else moveMemoByDrag(d.id, dropTo); return; }
   if(apply && d.target && Math.abs(d.y-d.y0)>4) reorderMemo(d.id, d.target, d.pos);
   noRowClick=true; setTimeout(function(){ noRowClick=false; }, 400);
   renderList();
@@ -2326,6 +2379,7 @@ document.addEventListener('beforeinput', function(e){
 
 /* 画面の変化 */
 NARROW.addEventListener('change', function(){ if(!S.cur) S.view='list'; render(); });
+if(WIDE.addEventListener) WIDE.addEventListener('change', function(){ if(!mdrag) renderList(); });
 window.addEventListener('resize', function(){ clearTimeout(sizeTimer); sizeTimer=setTimeout(function(){ sizeAll(); placeTools(); }, 120); });
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(sizeAll);
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') flushAll(); });
