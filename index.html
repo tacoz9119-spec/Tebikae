@@ -795,7 +795,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.49';
+var VERSION='1.50';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1417,7 +1417,7 @@ function openDeleted(){
         });
         dbox.append(b);
       });
-      closeRow(s);
+      var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', openSettings)); s.append(cr);
     });
   }, function(){ toast('以前の版を読み込めませんでした'); });
 }
