@@ -561,6 +561,11 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ftools .gs{display:none}
 .ftools.sel .gm{display:none}
 .ftools.sel .gs{display:inline-flex}
+/* 枠のない文字だけの押すもの（1.39。項目の「…」の画面の「削除」「閉じる」）：文字14・高さ32 */
+.sheet .sb.plain,.sheet.panel .sb.plain{min-height:32px;padding:0;border:0;background:transparent;font-size:14px}
+.sheet .sb.plain:hover,.sheet.panel .sb.plain:hover{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.sheet .btn.plain,.sheet.panel .btn.plain{border:0;background:transparent;color:var(--fg2);font-size:14px;margin-right:-12px}
+.sheet .btn.plain:hover,.sheet.panel .btn.plain:hover{color:var(--fg)}
 </style>
 </head>
 <body>
@@ -661,7 +666,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.38';
+var VERSION='1.39';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2230,11 +2235,11 @@ function confirmDelCat(c, back){
 
 function openItemSheet(id){
   var x=idx.get(id); if(!x) return; var kids=countAll(x.node)-1;
+  setTimeout(function(){ if(!ov.hidden && !NARROW.matches){ sheet.setAttribute('tabindex','-1'); sheet.focus({ preventScroll:true }); } }, 0);
   openSheet(function(s){
     s.append(el('h2',null,'「'+short(x.node.t)+'」'));
-    s.append(sb(kids ? 'この項目を、子の項目ごと削除（'+(kids+1)+'件）' : 'この項目を削除', 'dan', function(){ closeSheet(); deleteItem(id); }));
-    s.append(el('p',null,'メモの中の、この項目だけを削除します。削除したあとも、お知らせの「元に戻す」で取り消せます。'));
-    closeRow(s);
+    s.append(sb(kids ? 'この項目を、子の項目ごと削除（'+(kids+1)+'件）' : 'この項目を削除', 'dan plain', function(){ closeSheet(); deleteItem(id); }));
+    var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', closeSheet)); s.append(cr);
   });
 }
 function openArchItems(){
