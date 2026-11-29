@@ -627,6 +627,63 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* どのカテゴリでも、矢印の絵の右端（線の太さを含む）を、行の右端のアウトラインの数の右端（行の右端から10、iPhone は14）にそろえる（1.45、未分類も同じにしたのは 1.46） */
 .qform .go{margin-right:-1.28px}
 @media (max-width:759px){ .qform .go{margin-right:2.72px} }
+/* ===== 一覧の行（1.47） ===== */
+.lst{display:flex;flex-direction:column;align-self:stretch;margin:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.lst>.li{position:relative;display:flex;align-items:center;gap:0;width:100%;min-height:var(--rowh);margin:0;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:calc(var(--rowf) + var(--dfs));font-weight:400;line-height:1.5;text-align:left}
+.lst>.li+.li::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+.lst>button.li:hover{background:var(--sunken)}
+.lst>button.li:disabled{opacity:.5;cursor:default}
+.lst>.li:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
+.li .lt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .r{flex:none;display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding-left:12px;color:var(--muted);font-size:12px;white-space:nowrap}
+.li .chev{flex:none;width:16px;height:16px;margin-right:-4px;color:var(--muted)}
+.lst>.li.dan{color:var(--danger)}
+/* 右の文字が収まらないときは、次の行に回す（ファイル名・同期の状態） */
+.lst>.li.wrap{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.li.wrap .lt{flex:0 1 auto;white-space:normal;overflow-wrap:anywhere}
+.li.wrap .r{white-space:normal;text-align:right}
+/* 同期：入力の行 */
+.sheet.panel .sform{align-items:stretch}
+.lst>.li.fi{padding-right:8px}
+.sheet.panel .sform .lst input,.sheet.panel .sform .lst input:focus{flex:1;min-width:0;width:auto;height:var(--rowh);margin:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:var(--rowf);outline:none}
+.sheet.panel .sform .lst input::placeholder{color:var(--muted);opacity:1}
+.li .sgo{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--fg)}
+.li .sgo:disabled{opacity:.4;cursor:default}
+.li .sgo svg{width:16px;height:16px}
+/* 文字の大きさ・配色：縦線で区切ったカプセル。選んでいるものは背景を薄い灰色に */
+.seg,.sheet.panel .seg{display:flex;align-self:stretch;flex-wrap:nowrap;gap:0;height:var(--rowh);max-width:none;margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.seg button,.sheet.panel .seg button{position:relative;flex:1 1 auto;height:100%;min-height:0;min-width:0;padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--fg2);font-size:14px;font-weight:400;white-space:nowrap}
+.seg button+button::before{content:"";position:absolute;left:0;top:25%;bottom:25%;width:1px;background:var(--sep)}
+.seg button[aria-pressed="true"]::before,.seg button[aria-pressed="true"]+button::before{display:none}
+.seg button:hover,.sheet.panel .seg button:hover{color:var(--fg)}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:var(--sunken);color:var(--fg);font-weight:700;border-bottom:0}
+.seg button:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
+/* 以前の版 */
+.vlist{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.vlist .vrow{position:relative;padding:8px 16px;border:0}
+.vlist>*+.vrow::before,.vlist>.vgo::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+.vlist .vrow:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
+.vlist .vopen{padding:0 12px 12px;background:var(--sunken)}
+.vlist .vopen .vprev{margin:0;background:var(--surface);border-radius:10px}
+.vlist>.li.vgo{position:relative;display:flex;align-items:center;width:100%;min-height:var(--rowh);margin:0;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:calc(var(--rowf) + var(--dfs));font-weight:700;text-align:left}
+.vlist>.li.vgo:hover{background:var(--sunken)}
+.vlist>.li.vgo:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
+/* アーカイブした項目 */
+.alist{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.alist .arow{position:relative;align-items:center;gap:12px;min-height:var(--rowh);padding:8px 8px 8px 16px;border:0;cursor:default}
+.alist .arow+.arow::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+.arow .atx{flex:1;min-width:0}
+.arow .aback{flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg2);font:inherit;font-size:14px}
+.arow .aback:hover{color:var(--fg)}
+/* 矢印の絵の右端を、「›」の絵の右端にそろえる */
+.li .sgo{margin-right:-2.4px}
+.sheet.panel .sform .linkish{align-self:flex-start}
+/* iPhone：配色の3つが1行に収まるように、画面の左右の余白と、選択肢の左右の余白を少し詰める */
+@media (max-width:500px){
+  .sheet.panel{padding-left:16px;padding-right:16px}
+  .seg button,.sheet.panel .seg button{padding:0 8px}
+}
+@media (max-width:359px){ .seg button,.sheet.panel .seg button{font-size:13px} }
 </style>
 </head>
 <body>
@@ -727,7 +784,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.46';
+var VERSION='1.47';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -755,6 +812,14 @@ var ICON={
 /* ---------- 文字の扱い ---------- */
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function el(tag, cls, text){ var x=document.createElement(tag); if(cls) x.className=cls; if(text!=null) x.textContent=text; return x; }
+/* 一覧の行（1.47）：lst(行, 行, …) で枠に入れる。li(文字, 右の文字, 別の画面が開くなら true, 押したとき, クラス) */
+var CHEV='<svg class="chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5l5.5 5.5L8 15.5"/></svg>';
+function lst(){ var b=el('div','lst'); for(var i=0;i<arguments.length;i++) if(arguments[i]) b.append(arguments[i]); return b; }
+function li(label, right, chev, fn, cls){
+  var b=el('button','li'+(cls?' '+cls:'')); b.type='button'; b.append(el('span','lt',label));
+  if(right!=null || chev){ var r=el('span','r'); if(right!=null) r.append(document.createTextNode(String(right))); if(chev) r.insertAdjacentHTML('beforeend', CHEV); b.append(r); }
+  if(fn) b.addEventListener('click', fn); return b;
+}
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function cleanNodes(parent, bold, ital){
   var out='';
@@ -1300,12 +1365,12 @@ function drawVersions(m, list, sel){
       b.addEventListener('click', function(){ drawVersions(m, list, on ? null : x.k); });
       box.append(b);
       if(on){
-        var pv=el('div','vprev'); pv.textContent=verPreview(x)||'（中身なし）'; box.append(pv);
-        var r=el('div','btnrow'); r.append(btn('この版に戻す','pri', function(){ restoreVersion(m.id, x); })); box.append(r);
+        var vo=el('div','vopen'), pv=el('div','vprev'); pv.textContent=verPreview(x)||'（中身なし）'; vo.append(pv); box.append(vo);
+        box.append(li('この版に戻す', null, false, function(){ restoreVersion(m.id, x); }, 'vgo'));
       }
     });
     s.append(box); closeRow(s);
-    var o=box.querySelector('.vrow.on'); if(o) o.focus({ preventScroll:true });
+    var o=box.querySelector('.vrow.on'); if(o && !NARROW.matches) o.focus({ preventScroll:true });
   });
 }
 async function restoreVersion(id, x){
@@ -1329,8 +1394,9 @@ function openDeleted(){
       s.append(el('h2',null,'削除したメモを戻す'));
       s.append(el('p',null,'削除してから30日間は、この端末に残っている最後の版から作り直せます。'));
       if(!list.length) s.append(el('p',null,'戻せるメモはありません。'));
+      var dbox=lst(); if(list.length) s.append(dbox);
       list.forEach(function(x){
-        var b=sb(x.title.trim()||'無題のメモ', '', function(){
+        var b=li(x.title.trim()||'無題のメモ', verWhen(x.at), false, function(){
           var d=null; try{ d=JSON.parse(x.body); }catch(e){}
           if(!d){ toast('このメモを読み込めませんでした'); return; }
           closeSheet();
@@ -1338,8 +1404,7 @@ function openDeleted(){
           S.memos.set(nid, n); touch(n); openMemo(nid);
           toast('「'+short(n.title||'無題のメモ')+'」を作り直しました');
         });
-        b.append(el('span','n', verWhen(x.at)));
-        s.append(b);
+        dbox.append(b);
       });
       closeRow(s);
     });
@@ -1366,7 +1431,7 @@ function syncSection(s){
     var st=Store.configured ? (Store.authKnown ? (Store.user ? 'in' : 'out') : 'wait') : 'none';
     var stEl=box.querySelector('.syst');
     if(statusOnly && st===shape && stEl){
-      stEl.textContent='今の状態：'+statusInfo().text;
+      if(!(syncBusy && st==='out')) stEl.textContent=(st==='in' ? '' : '今の状態：')+statusInfo().text;
       var er=box.querySelector('.syer'); if(er){ var t=(Store.ready && lastError) ? errorText(lastError) : ''; er.textContent=t; er.hidden=!t; }
       return;
     }
@@ -1375,22 +1440,22 @@ function syncSection(s){
     if(st==='none'){ box.append(el('p','small','Firebaseの設定（firebase-config.js）が入っていないため、この端末だけに保存しています。')); return; }
     if(st==='wait'){ box.append(el('p','small','ログインの状態を確かめています…')); return; }
     if(st==='in'){
-      box.append(el('p','small who','ログイン中：'+(Store.user.email||'')));
-      box.append(el('p','small syst','今の状態：'+statusInfo().text));
+      var who=el('div','li wrap who'); who.append(el('span','lt', Store.user.email||'')); who.append(el('span','r syst', statusInfo().text));
+      var out=li('ログアウト', null, false, signOutNow, 'dan'); out.disabled=syncBusy;
+      box.append(lst(who, out));
       var er2=el('p','small syer'); var t2=(Store.ready && lastError) ? errorText(lastError) : ''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
-      var out=btn('ログアウト','', signOutNow); out.disabled=syncBusy; var ob=el('div','pbtns'); ob.append(out); box.append(ob);
       return;
     }
     box.append(el('p','small','ログインすると、ほかの端末と同期します。'));
-    box.append(el('p','small syst','今の状態：'+statusInfo().text));
     var f=el('div','sform');
     var mail=document.createElement('input'); mail.type='email'; mail.id='si-mail'; mail.autocomplete='username'; mail.placeholder='メールアドレス'; mail.setAttribute('aria-label','メールアドレス'); mail.value=mv; mail.autocapitalize='off'; mail.spellcheck=false;
     var pass=document.createElement('input'); pass.type='password'; pass.id='si-pass'; pass.autocomplete='current-password'; pass.placeholder='パスワード'; pass.setAttribute('aria-label','パスワード');
-    var go=btn(syncBusy ? 'ログインしています…' : 'ログイン','pri', signInNow); go.disabled=syncBusy;
+    var go=el('button','go sgo'); go.type='button'; go.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10h11M10.5 5l5 5-5 5"/></svg>'; go.setAttribute('aria-label','ログイン'); go.title='ログイン'; go.disabled=syncBusy; go.addEventListener('click', signInNow);
     var rs=el('button','linkish','パスワードを忘れた場合'); rs.type='button'; rs.addEventListener('click', resetPass);
     /* 並びはKouseiと同じ：メールアドレス／パスワードとログイン／パスワードを忘れた場合 */
-    var bs=el('div','pbtns'); bs.append(pass, go);
-    f.append(mail, bs, rs); box.append(f);
+    var r1=el('div','li fi'), r2=el('div','li fi'); r1.append(mail); r2.append(pass, go);
+    f.append(lst(r1, r2), rs); box.append(f);
+    box.append(el('p','small syst', syncBusy ? 'ログインしています…' : '今の状態：'+statusInfo().text));
   };
   syncDraw();
 }
@@ -1916,7 +1981,7 @@ function doTool(k){
   if(k==='bold' || k==='italic'){ fmt(k); return; }
   var L=S.last; if(!L || L.f!=='tx' || !idx.has(L.id)) return;
   if(k==='strike') toggleStrike(L.id);
-  else if(k==='more') openItemSheet(L.id);
+  else if(k==='more') deleteItem(L.id);
   else if(k==='archive') archiveItem(L.id);
   else if(k==='delete') deleteItem(L.id);
   else op(k, L.id);
@@ -2184,7 +2249,7 @@ function endSearch(){ S.q=''; $('q').value=''; $('qn').value=''; $('sbar').hidde
 $('bSearchEnd').addEventListener('click', endSearch);
 
 /* ---------- シート ---------- */
-function openSheet(fill){ sheet.textContent=''; sheet.className='sheet'; fill(sheet); ov.hidden=false; var f=sheet.querySelector('input:not([type=checkbox]),button'); if(f && !NARROW.matches) f.focus(); }
+function openSheet(fill){ sheet.textContent=''; sheet.className='sheet'; fill(sheet); ov.hidden=false; var f=sheet.querySelector('input:not([type=checkbox]),button'); if(f && f.matches('.li,.aback')){ sheet.setAttribute('tabindex','-1'); f=sheet; } if(f && !NARROW.matches) f.focus({ preventScroll:true }); }
 function closeSheet(){ ov.hidden=true; }
 ov.addEventListener('click', function(e){ if(e.target===ov) closeSheet(); });
 document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !ov.hidden) closeSheet(); });
@@ -2299,36 +2364,22 @@ function confirmDelCat(c, back){
   });
 }
 
-function openItemSheet(id){
-  var x=idx.get(id); if(!x) return; var kids=countAll(x.node)-1;
-  setTimeout(function(){ if(!ov.hidden && !NARROW.matches){ sheet.setAttribute('tabindex','-1'); sheet.focus({ preventScroll:true }); } }, 0);
-  openSheet(function(s){
-    s.append(el('h2',null,'「'+short(x.node.t)+'」'));
-    s.append(sb(kids ? 'この項目を、子の項目ごと削除（'+(kids+1)+'件）' : 'この項目を削除', 'dan plain', function(){ closeSheet(); deleteItem(id); }));
-    var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', closeSheet)); s.append(cr);
-  });
-}
 function openArchItems(){
   var m=cur(); if(!m) return; var list=[];
   (function walk(p, path){ p.ch.forEach(function(c){ if(c.a) list.push({ node:c, path:path, kids:countAll(c)-1 }); else walk(c, path.concat(c.t.trim()||'無題')); }); })(m.root, []);
-  if(!list.length) return;
+  if(!list.length){ if(!ov.hidden) closeSheet(); return; }
   openSheet(function(s){
     s.append(el('h2',null,'アーカイブした項目（'+list.length+'件）'));
-    s.append(el('p',null,'メモに戻す項目を選んでください。子の項目も一緒に戻ります。'));
-    var box=el('div','alist'), go;
-    function sync(){ var k=box.querySelectorAll('input:checked').length; go.disabled=!k; go.textContent=k?'選んだ'+k+'件を戻す':'選んだ項目を戻す'; }
+    s.append(el('p',null,'「戻す」を押すと、その項目をメモに戻します。子の項目も一緒に戻ります。'));
+    var box=el('div','alist');
     list.forEach(function(a){
-      var lb=el('label','arow'), cb=document.createElement('input'); cb.type='checkbox'; cb.value=a.node.id; cb.id='ar-'+a.node.id; cb.addEventListener('change', sync);
-      var tx=el('span'); tx.append(el('span','at', a.node.t.trim()||'無題'), el('span','ap', (a.path.length ? a.path.join(' › ') : 'メモの一番上の階層')+(a.kids?'　子の項目'+a.kids+'件':''))); lb.append(cb, tx); box.append(lb);
+      var name=a.node.t.trim()||'無題', row=el('div','arow'), tx=el('span','atx');
+      tx.append(el('span','at', name), el('span','ap', (a.path.length ? a.path.join(' › ') : 'メモの一番上の階層')+(a.kids?'　子の項目'+a.kids+'件':'')));
+      var b=el('button','aback','戻す'); b.type='button'; b.setAttribute('aria-label','「'+short(name)+'」をメモに戻す');
+      b.addEventListener('click', function(){ a.node.a=false; commit(); toast('「'+short(name)+'」をメモに戻しました'); openArchItems(); });
+      row.append(tx, b); box.append(row);
     });
-    s.append(box);
-    var r=el('div','btnrow');
-    go=btn('選んだ項目を戻す','pri', function(){
-      var ids=Array.prototype.map.call(box.querySelectorAll('input:checked'), function(c){ return c.value; });
-      closeSheet(); var nodes=ids.map(function(i){ return idx.get(i); }).filter(Boolean).map(function(x){ return x.node; });
-      nodes.forEach(function(n){ n.a=false; }); commit(); toast(nodes.length+'件をメモに戻しました');
-    });
-    r.append(btn('閉じる','plain', closeSheet), go); s.append(r); sync();
+    s.append(box); closeRow(s);
   });
 }
 $('bMenu').addEventListener('click', function(){
@@ -2336,17 +2387,18 @@ $('bMenu').addEventListener('click', function(){
   openSheet(function(s){
     s.append(el('h2',null, m.title.trim()||'無題のメモ'));
     var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
-    s.append(sb('カテゴリを移す', '', function(){ openMovePicker(m.id); }, catName(memoCat(m))));
-    if(hasItems){
-      s.append(sb('すべて開く', '', function(){ closeSheet(); setAll(false); }));
-      s.append(sb('すべて閉じる', '', function(){ closeSheet(); setAll(true); }));
-      s.append(sb(m.hideDone?'打ち消し線の項目を表示する':'打ち消し線の項目を隠す', '', function(){ closeSheet(); m.hideDone=!m.hideDone; commit(); }));
-    }
-    s.append(sb('テキストとしてコピー', '', function(){ copyText(m, msg); }));
-    s.append(sb('メモを複製', '', function(){ closeSheet(); duplicate(m); }));
-    s.append(sb('以前の版', '', function(){ openVersions(m.id); }));
-    s.append(sb(m.archived?'アーカイブから一覧に戻す':'メモをアーカイブ', '', function(){ closeSheet(); archiveMemo(m); }));
-    s.append(sb('メモを削除', 'dan', function(){ confirmDelMemo(m); }));
+    s.append(lst(li('カテゴリを移す', catName(memoCat(m)), true, function(){ openMovePicker(m.id); })));
+    if(hasItems) s.append(lst(
+      li('すべて開く', null, false, function(){ closeSheet(); setAll(false); }),
+      li('すべて閉じる', null, false, function(){ closeSheet(); setAll(true); }),
+      li(m.hideDone?'打ち消し線の項目を表示する':'打ち消し線の項目を隠す', null, false, function(){ closeSheet(); m.hideDone=!m.hideDone; commit(); })));
+    s.append(lst(
+      li('テキストとしてコピー', null, false, function(){ copyText(m, msg); }),
+      li('メモを複製', null, false, function(){ closeSheet(); duplicate(m); }),
+      li('以前の版', null, true, function(){ openVersions(m.id); })));
+    s.append(lst(
+      li(m.archived?'アーカイブから一覧に戻す':'メモをアーカイブ', null, false, function(){ closeSheet(); archiveMemo(m); }),
+      li('メモを削除', null, false, function(){ closeSheet(); deleteMemoNow(m); }, 'dan')));
     s.append(msg); closeRow(s);
   });
 });
@@ -2368,17 +2420,6 @@ function deleteMemoNow(m){
   if(S.cur===id){ S.cur=null; S.view='list'; }
   render();
   toast('「'+short(m.title||'無題のメモ')+'」を削除しました', '元に戻す', function(){ var n=deserialize(id, copy); S.memos.set(id, n); touch(n); render(); });
-}
-function confirmDelMemo(m){
-  openSheet(function(s){
-    s.append(el('h2',null,'「'+short(m.title||'無題のメモ')+'」を削除しますか？'));
-    s.append(el('p',null,'箇条書きの項目も、すべて消えます。'));
-    var r=el('div','btnrow');
-    r.append(btn('やめる','', closeSheet), btn('削除する','pri', function(){
-      closeSheet(); deleteMemoNow(m);
-    }));
-    s.append(r);
-  });
 }
 function textOf(m){
   var out=[]; if(m.title.trim()) out.push(m.title.trim());
@@ -2407,8 +2448,8 @@ function openSettings(){
     var hd=el('div','phead'); hd.append(el('h2',null,'設定'), btn('閉じる','', closeSheet)); s.append(hd);
     var g=group('カテゴリ');
     var na=countIn('archive');
-    g.append(row(btn('カテゴリの編集','', function(){ openCatEditor(false, openSettings); }),
-                 btn('アーカイブしたメモ'+(na ? '（'+na+'件）' : ''),'', function(){ closeSheet(); if(NARROW.matches && S.cur){ leaveCurrent(); S.cur=null; S.view='list'; } selectCat('archive'); render(); })));
+    g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); }),
+                 li('アーカイブしたメモ', na ? na+'件' : null, true, function(){ closeSheet(); if(NARROW.matches && S.cur){ leaveCurrent(); S.cur=null; S.view='list'; } selectCat('archive'); render(); })));
     g=group('文字の大きさ');
     g.append(segOf([['l','大'],['m','中'],['s','小']], pref('size')||'m', function(v){ pref('size', v); applySize(); }));
     g=group('配色');
@@ -2416,10 +2457,9 @@ function openSettings(){
     g.append(el('p','small','文字の大きさと配色は、この端末に記憶されます。'));
     g=group('バックアップ');
     var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
-    g.append(row(btn('すべてのメモをバックアップ','', function(){ exportBackup(msg); }),
-                 btn('バックアップから戻す','', function(){ $('fileIn').value=''; $('fileIn').click(); }),
-                 btn('削除したメモを戻す','', openDeleted)));
-    g.append(el('p','small','すべてのメモとカテゴリを、1つのファイル（Tebikae-backup-日付.json）に保存します。戻すときは、そのファイルを選びます。'));
+    g.append(lst(li('すべてのメモをバックアップ', 'Tebikae-backup-日付.json', false, function(){ exportBackup(msg); }, 'wrap'),
+                 li('バックアップから戻す', null, false, function(){ $('fileIn').value=''; $('fileIn').click(); }),
+                 li('削除したメモを戻す', null, true, openDeleted)));
     g.append(msg);
     g=group('同期');
     syncSection(g);
