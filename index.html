@@ -533,6 +533,12 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* 設定の右上の「閉じる」 */
 .phead .btn,.sheet.panel .phead .btn{border:0;background:transparent;color:var(--fg2);font-size:14px;margin-right:-12px}
 .phead .btn:hover,.sheet.panel .phead .btn:hover{color:var(--fg)}
+/* 同期の状態：雲のアイコン（Hongaki 1.63 と同じ。1.34）。帯のいちばん右（設定のアイコンの右）に置く（1.35）。エラーの色は Tebikae の --danger */
+#syncMark{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;margin-right:-6px;color:var(--muted);cursor:default}
+#syncMark svg{width:18px;height:18px}
+#syncMark .m{display:none}
+#syncMark[data-st="done"] .m-done,#syncMark[data-st="busy"] .m-busy,#syncMark[data-st="off"] .m-off,#syncMark[data-st="err"] .m-err{display:inline}
+#syncMark[data-st="err"]{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -545,9 +551,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
       <span class="sr">すべてのメモを検索</span>
       <input id="q" type="search" placeholder="すべてのメモを検索" autocomplete="off">
     </label>
-    <span class="status" id="status" role="status"></span>
     <button type="button" class="ib" id="bSearch" aria-label="検索"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg></button>
     <button type="button" class="ib" id="bSet" aria-label="設定"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <span id="syncMark" role="status" data-st="busy" aria-label="接続中…" title="接続中…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/><path class="m m-done" d="M9.5 14.2l1.8 1.8 3.4-3.6"/><path class="m m-busy" d="M9.3 14.6h.01M12 14.6h.01M14.7 14.6h.01" stroke-width="2.4"/><path class="m m-off" d="M3.5 3.5l17 17"/><path class="m m-err" d="M12 11.3v2.6M12 16.4h.01" stroke-width="2.2"/></svg></span>
   </header>
 
   <div id="main">
@@ -635,7 +641,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.33';
+var VERSION='1.35';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1091,18 +1097,19 @@ window.addEventListener('offline', function(){ paintStatus(); });
 
 /* 状態の表示（Kousei・Hongakiと同じ文言） */
 function statusInfo(){
+  /* st：上部の帯の雲のアイコンの状態（done 同期済み／busy 接続中・同期中・同期待ち／off 同期なし・未ログイン・オフライン／err エラー） */
   var waiting=Store.mode==='db' && anyDirty();
-  if(localError) return { text:'端末に保存できません', err:true };
-  if(S.mode==='loading') return { text:'読み込み中…', err:false };
-  if(editPending) return { text:'保存中…', err:false };
-  if(Store.mode==='pending') return { text:'端末に保存済み', err:false };
-  if(Store.mode!=='db') return { text:Store.signedOut() ? '端末に保存済み・未ログイン' : '端末に保存済み（同期なし）', err:false };
-  if(offline()) return { text:waiting ? '端末に保存済み・同期待ち（オフライン）' : '端末に保存済み（オフライン）', err:false };
-  if(!Store.ready) return lastError ? { text:'同期に失敗（再試行します）', err:true } : { text:'最新の版を確認中…', err:false };
-  if(lastError) return { text:'同期に失敗（再試行します）', err:true };
-  if(inflight>0) return { text:'同期中…', err:false };
-  if(waiting) return { text:'端末に保存済み・同期待ち', err:false };
-  return { text:'同期済み', err:false };
+  if(localError) return { text:'端末に保存できません', err:true, st:'err' };
+  if(S.mode==='loading') return { text:'読み込み中…', err:false, st:'busy' };
+  if(editPending) return { text:'保存中…', err:false, st:'busy' };
+  if(Store.mode==='pending') return { text:'端末に保存済み', err:false, st:'busy' };
+  if(Store.mode!=='db') return { text:Store.signedOut() ? '端末に保存済み・未ログイン' : '端末に保存済み（同期なし）', err:false, st:'off' };
+  if(offline()) return { text:waiting ? '端末に保存済み・同期待ち（オフライン）' : '端末に保存済み（オフライン）', err:false, st:'off' };
+  if(!Store.ready) return lastError ? { text:'同期に失敗（再試行します）', err:true, st:'err' } : { text:'最新の版を確認中…', err:false, st:'busy' };
+  if(lastError) return { text:'同期に失敗（再試行します）', err:true, st:'err' };
+  if(inflight>0) return { text:'同期中…', err:false, st:'busy' };
+  if(waiting) return { text:'端末に保存済み・同期待ち', err:false, st:'busy' };
+  return { text:'同期済み', err:false, st:'done' };
 }
 function errorText(e){
   if(!e) return '';
@@ -1115,6 +1122,8 @@ var lastErrToast=0, wasErr=false;
 function paintStatus(){
   var i=statusInfo(), s=$('status');
   if(s){ s.textContent=i.text; s.classList.toggle('bad', i.err); }
+  var sm=$('syncMark');
+  if(sm){ sm.dataset.st=i.st; sm.title=i.text; sm.setAttribute('aria-label', i.text); }
   if(i.err && !wasErr && NARROW.matches && Date.now()-lastErrToast>60000){ lastErrToast=Date.now(); toast(i.text); }
   wasErr=i.err;
   if(syncDraw) syncDraw(true);
