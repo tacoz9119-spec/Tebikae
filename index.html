@@ -564,7 +564,8 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* 枠のない文字だけの押すもの（1.39。項目の「…」の画面の「削除」「閉じる」）：文字14・高さ32 */
 .sheet .sb.plain,.sheet.panel .sb.plain{min-height:32px;padding:0;border:0;background:transparent;font-size:14px}
 .sheet .sb.plain:hover,.sheet.panel .sb.plain:hover{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
-.sheet .btn.plain,.sheet.panel .btn.plain{border:0;background:transparent;color:var(--fg2);font-size:14px;margin-right:-12px}
+.sheet .btn.plain,.sheet.panel .btn.plain{border:0;background:transparent;color:var(--fg2);font-size:14px}
+.sheet .btnrow .btn.plain:last-child{margin-right:-12px}
 .sheet .btn.plain:hover,.sheet.panel .btn.plain:hover{color:var(--fg)}
 /* Mac・iPad：項目の道具は、メモの列の見出しの帯の中（日時の場所）に、項目を書いている間だけ出す（1.40）。
    見出しの帯の「元に戻す」などと同じ、枠も背景もないアイコン。まとまりのあいだに縦の線 */
@@ -577,6 +578,16 @@ body.nosel{-webkit-user-select:none;user-select:none}
 @media (max-width:899px){ .mhead .wtools .tb{gap:0} }
 /* 虫眼鏡の絵の右端から歯車の絵の左端までを16に（1.42）。前は29.55。虫眼鏡を13.55右へ寄せる（押せる範囲が歯車と3.5ほど重なるが、重なった所は歯車が受け取る） */
 #top #bSearch{margin-right:-13.55px}
+/* 入力欄の横のボタンを、欄の右端に組み込む（1.43）。
+   押せる範囲（32×32）だけを黒くし、矢印を白で抜く。黒い部分は欄の上・下・右の端までつなげ、欄と1つの形にする。矢印はいつも出す */
+.qform,.newcat{position:relative}
+.qform input,.newcat input,#mvnew{padding-right:42px}
+.qform .go,.newcat .go{position:absolute;right:0;top:0;bottom:0;width:32px;height:auto;padding:0;border:0;border-radius:0 8px 8px 0;background:var(--fg);color:var(--on);display:inline-flex;align-items:center;justify-content:center;transform:none}
+.qform .go svg,.newcat .go svg{width:16px;height:16px}
+/* カテゴリの名前の欄も「メモを書く」と同じ：押す前は灰色の背景、書いている間は白い背景に濃い枠線 */
+.newcat input,#mvnew{background:var(--sunken);border:1px solid transparent}
+.newcat input:focus,#mvnew:focus{background:var(--surface);border-color:var(--fg);outline:none}
+.newcat input::placeholder,#mvnew::placeholder{color:var(--muted);opacity:1}
 </style>
 </head>
 <body>
@@ -677,7 +688,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.42';
+var VERSION='1.43';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2137,7 +2148,7 @@ ov.addEventListener('click', function(e){ if(e.target===ov) closeSheet(); });
 document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !ov.hidden) closeSheet(); });
 function sb(label, cls, fn, n){ var b=el('button','sb'+(cls?' '+cls:''), label); b.type='button'; if(n!=null) b.append(el('span','n',String(n))); b.addEventListener('click', fn); return b; }
 function btn(label, cls, fn){ var b=el('button','btn'+(cls?' '+cls:''), label); b.type='button'; b.addEventListener('click', fn); return b; }
-function closeRow(s, label){ var r=el('div','btnrow'); r.append(btn(label||'閉じる','', closeSheet)); s.append(r); }
+function closeRow(s, label){ var r=el('div','btnrow'); r.append(btn(label||'閉じる','plain', closeSheet)); s.append(r); }
 function short(t){ t=(t||'').trim()||'無題'; return t.length>18 ? t.slice(0,18)+'…' : t; }
 function toast(t, label, fn, ms){
   var e=$('toast'); e.textContent=''; e.append(document.createTextNode(t));
@@ -2158,7 +2169,9 @@ function openMovePicker(id){
     if(mc!==''){ var b0=el('button',null,'未分類'); b0.type='button'; b0.addEventListener('click', function(){ go(''); }); pk.append(b0); }
     s.append(pk);
     var nc=el('form','newcat'), inp=document.createElement('input'); inp.type='text'; inp.placeholder='新しいカテゴリの名前'; inp.setAttribute('aria-label','新しいカテゴリの名前'); inp.id='mvnew';
-    nc.append(inp, submitter(nc, '作って移す'));
+    var mgo=el('button','go'); mgo.type='submit'; mgo.setAttribute('aria-label','作って移す'); mgo.title='作って移す';
+    mgo.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15.5v-11M5 9.5l5-5 5 5"/></svg>';
+    nc.append(inp, mgo);
     nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } go(addCategory(v).id); });
     s.append(nc);
     closeRow(s, 'やめる');
@@ -2224,7 +2237,7 @@ function openCatEditor(focusNew, back){
     nc.append(inp, go);
     nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } addCategory(v); inp.value=''; draw(); renderSide(); renderTabs(); inp.focus(); });
     s.append(nc);
-    var cr=el('div','btnrow'); cr.append(btn('閉じる','', back || closeSheet)); s.append(cr);
+    var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', back || closeSheet)); s.append(cr);
     if(focusNew) setTimeout(function(){ inp.focus(); }, 60);
   });
 }
@@ -2273,7 +2286,7 @@ function openArchItems(){
       closeSheet(); var nodes=ids.map(function(i){ return idx.get(i); }).filter(Boolean).map(function(x){ return x.node; });
       nodes.forEach(function(n){ n.a=false; }); commit(); toast(nodes.length+'件をメモに戻しました');
     });
-    r.append(btn('閉じる','', closeSheet), go); s.append(r); sync();
+    r.append(btn('閉じる','plain', closeSheet), go); s.append(r); sync();
   });
 }
 $('bMenu').addEventListener('click', function(){
