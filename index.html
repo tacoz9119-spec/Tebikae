@@ -624,9 +624,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .pick.plist>button:hover{background:var(--sunken)}
 .pick.plist>button .n{flex:none;width:32px;margin-left:auto;text-align:center;font-size:12px}
 #mvnew,#mvnew:focus{height:var(--rowh);padding:0 4px;border:0;border-radius:0;background:transparent;font-size:calc(var(--rowf) + var(--dfs))}
-/* 未分類以外のカテゴリ：矢印の絵の右端（線の太さを含む）を、行の右端のアウトラインの数の右端にそろえる（1.45） */
-.qform.cnt .go{margin-right:-1.28px}
-@media (max-width:759px){ .qform.cnt .go{margin-right:2.72px} }
+/* どのカテゴリでも、矢印の絵の右端（線の太さを含む）を、行の右端のアウトラインの数の右端（行の右端から10、iPhone は14）にそろえる（1.45、未分類も同じにしたのは 1.46） */
+.qform .go{margin-right:-1.28px}
+@media (max-width:759px){ .qform .go{margin-right:2.72px} }
 </style>
 </head>
 <body>
@@ -727,7 +727,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.45';
+var VERSION='1.46';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2178,7 +2178,7 @@ $('q').addEventListener('input', function(){ S.q=this.value.trim(); renderList()
 $('qn').addEventListener('input', function(){ S.q=this.value.trim(); renderList(); });
 $('bSearch').addEventListener('click', function(){ $('sbar').hidden=false; $('tabs').style.display='none'; $('qform').style.display='none'; syncQ(); $('qn').focus(); });
 /* 「＋ メモを書く」の行を一覧の先頭の行としてつなげる（一覧に行があるときだけ。1.44） */
-function syncQ(){ var q=$('qform'), on=!q.hidden && q.style.display!=='none' && !!rowsEl.querySelector('.grp .row[data-id]'); rowsEl.classList.toggle('qjoin', on); q.classList.toggle('joined', on); q.classList.toggle('cnt', S.sel!=='inbox'); }
+function syncQ(){ var q=$('qform'), on=!q.hidden && q.style.display!=='none' && !!rowsEl.querySelector('.grp .row[data-id]'); rowsEl.classList.toggle('qjoin', on); q.classList.toggle('joined', on); }
 (function(){ var rl=renderList; renderList=function(){ var r=rl.apply(this, arguments); syncQ(); return r; }; })();
 function endSearch(){ S.q=''; $('q').value=''; $('qn').value=''; $('sbar').hidden=true; $('tabs').style.display=''; $('qform').style.display=''; renderList(); }
 $('bSearchEnd').addEventListener('click', endSearch);
