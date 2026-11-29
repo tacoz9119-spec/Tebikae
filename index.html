@@ -545,6 +545,22 @@ body.nosel{-webkit-user-select:none;user-select:none}
 #top #bSet{margin-right:-9.75px}
 /* キーボードを閉じるボタン（1.37）：hidden のときは確実に消す */
 #bKbd[hidden]{display:none}
+/* ===== 項目の道具：帯状のメニュー（Hongaki・Bunpitu と同じ。1.38） =====
+   薄い灰色の帯（高さ40・角6・内側の余白4）に、枠のないボタン（32×32・アイコン16）を並べ、まとまりのあいだに縦の線（1×20） */
+.wtools .tb,.ftools{display:inline-flex;align-items:center;gap:2px;height:40px;padding:4px;border:0;border-radius:6px;background:var(--sunken);overflow:visible}
+.wtools .tb button,.ftools button{width:32px;min-width:32px;height:32px;padding:0;border:0;border-left:0;border-radius:6px;background:transparent;color:var(--fg)}
+.wtools .tb button:hover{background:var(--weak)}
+.ftools button:active{background:var(--weak)}
+.wtools .tb button svg,.ftools button svg{width:16px;height:16px}
+.wtools .tb .g-b,.ftools .g-b{font-size:15px!important}
+.wtools .tb .g-s,.ftools .g-s{font-size:15px!important}
+.wtools .tb .g-i,.ftools .g-i{font-size:16px!important}
+.tsep{flex:0 0 1px;width:1px;height:20px;margin:0 3px;background:var(--line)}
+/* iPhone：文章の上に浮かぶので、帯に影を付けて見分けやすくする */
+.ftools{position:absolute;display:flex;box-shadow:0 6px 18px var(--shadow)}
+.ftools .gs{display:none}
+.ftools.sel .gm{display:none}
+.ftools.sel .gs{display:inline-flex}
 </style>
 </head>
 <body>
@@ -597,16 +613,12 @@ body.nosel{-webkit-user-select:none;user-select:none}
           <button type="button" data-op="indent" aria-label="字下げ" title="字下げ（Tab）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M3.5 7.5l3 2.5-3 2.5"/></svg></button>
           <button type="button" data-op="up" aria-label="上へ移動" title="上へ移動（⌘↑）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
           <button type="button" data-op="down" aria-label="下へ移動" title="下へ移動（⌘↓）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
-        </div>
-        <div class="tb">
+          <span class="tsep" aria-hidden="true"></span>
           <button type="button" data-op="bold" aria-label="太字" title="太字（⌘B）"><span class="g-b" aria-hidden="true">B</span></button>
           <button type="button" data-op="italic" aria-label="斜体" title="斜体（⌘I）"><span class="g-i" aria-hidden="true">I</span></button>
           <button type="button" data-op="strike" aria-label="打ち消し線" title="打ち消し線（⌘Return）"><span class="g-s" aria-hidden="true">S</span></button>
-        </div>
-        <span class="spacer"></span>
-        <div class="tb">
-          <button type="button" data-op="archive" title="子の項目ごとアーカイブ">アーカイブ</button>
-          <button type="button" data-op="delete" title="子の項目ごと削除（⌘⇧⌫）">削除</button>
+          <span class="tsep" aria-hidden="true"></span>
+          <button type="button" data-op="more" aria-label="項目の操作（削除）" title="項目の操作（削除）"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
         </div>
       </div>
       <div class="mscroll" id="mscroll">
@@ -625,11 +637,12 @@ body.nosel{-webkit-user-select:none;user-select:none}
             <button type="button" class="gm" data-op="indent" aria-label="字下げ"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M3.5 7.5l3 2.5-3 2.5"/></svg></button>
             <button type="button" class="gm" data-op="up" aria-label="上へ移動"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
             <button type="button" class="gm" data-op="down" aria-label="下へ移動"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
+            <span class="tsep gm" aria-hidden="true"></span>
             <button type="button" class="gm" data-op="strike" aria-label="打ち消し線"><span class="g-s" aria-hidden="true" style="font-size:17px">S</span></button>
-            <button type="button" class="gm" data-op="more" aria-label="その他（アーカイブ・削除）"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
+            <span class="tsep gm" aria-hidden="true"></span>
+            <button type="button" class="gm" data-op="more" aria-label="項目の操作（削除）"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
             <button type="button" class="gs" data-op="bold" aria-label="太字"><span class="g-b" aria-hidden="true" style="font-size:17px">B</span></button>
             <button type="button" class="gs" data-op="italic" aria-label="斜体"><span class="g-i" aria-hidden="true" style="font-size:18px">I</span></button>
-            <button type="button" data-op="close" aria-label="キーボードを閉じる"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="9" rx="1.5"/><path d="M6 7h.5M9.75 7h.5M13.5 7h.5M7 10h6M7 15.5l3 2 3-2"/></svg></button>
           </div>
         </div>
       </div>
@@ -648,7 +661,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.37';
+var VERSION='1.38';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2219,9 +2232,8 @@ function openItemSheet(id){
   var x=idx.get(id); if(!x) return; var kids=countAll(x.node)-1;
   openSheet(function(s){
     s.append(el('h2',null,'「'+short(x.node.t)+'」'));
-    s.append(sb('アーカイブする', '', function(){ closeSheet(); archiveItem(id); }));
-    s.append(sb(kids ? '子の項目ごと削除する（'+(kids+1)+'件）' : '削除する', 'dan', function(){ closeSheet(); deleteItem(id); }));
-    s.append(el('p',null,'アーカイブした項目は、子の項目ごと見えなくなります。メモの一番下の「アーカイブした項目」から戻せます。'));
+    s.append(sb(kids ? 'この項目を、子の項目ごと削除（'+(kids+1)+'件）' : 'この項目を削除', 'dan', function(){ closeSheet(); deleteItem(id); }));
+    s.append(el('p',null,'メモの中の、この項目だけを削除します。削除したあとも、お知らせの「元に戻す」で取り消せます。'));
     closeRow(s);
   });
 }
