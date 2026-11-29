@@ -566,6 +566,15 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .sheet .sb.plain:hover,.sheet.panel .sb.plain:hover{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
 .sheet .btn.plain,.sheet.panel .btn.plain{border:0;background:transparent;color:var(--fg2);font-size:14px;margin-right:-12px}
 .sheet .btn.plain:hover,.sheet.panel .btn.plain:hover{color:var(--fg)}
+/* Mac・iPad：項目の道具は、メモの列の見出しの帯の中（日時の場所）に、項目を書いている間だけ出す（1.40）。
+   見出しの帯の「元に戻す」などと同じ、枠も背景もないアイコン。まとまりのあいだに縦の線 */
+.mhead .wtools{flex:none;display:flex;padding:0;overflow:visible}
+.mhead:not(.editing) .wtools{display:none}
+.mhead.editing .mdate{display:none}
+.mhead .wtools .tb{height:32px;padding:0;gap:2px;background:transparent;border-radius:0}
+.mhead .wtools .tb button:hover{background:var(--sunken)}
+/* 狭い画面（Mac の狭い窓など）では、道具どうしのすき間をなくして収める */
+@media (max-width:899px){ .mhead .wtools .tb{gap:0} }
 </style>
 </head>
 <body>
@@ -606,25 +615,25 @@ body.nosel{-webkit-user-select:none;user-select:none}
         <button type="button" class="back" id="bBack"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg><span id="backLabel">一覧</span></button>
         <button type="button" class="chip" id="chip"><span id="chipName"></span><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8 10 12.5 14.5 8"/></svg></button>
         <span class="mdate" id="mdate"></span>
+        <div class="wtools" id="wtools" role="toolbar" aria-label="項目の操作">
+          <div class="tb">
+            <button type="button" data-op="outdent" aria-label="字上げ" title="字上げ（⇧Tab）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M6.5 7.5 3.5 10l3 2.5"/></svg></button>
+            <button type="button" data-op="indent" aria-label="字下げ" title="字下げ（Tab）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M3.5 7.5l3 2.5-3 2.5"/></svg></button>
+            <button type="button" data-op="up" aria-label="上へ移動" title="上へ移動（⌘↑）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
+            <button type="button" data-op="down" aria-label="下へ移動" title="下へ移動（⌘↓）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
+            <span class="tsep" aria-hidden="true"></span>
+            <button type="button" data-op="bold" aria-label="太字" title="太字（⌘B）"><span class="g-b" aria-hidden="true">B</span></button>
+            <button type="button" data-op="italic" aria-label="斜体" title="斜体（⌘I）"><span class="g-i" aria-hidden="true">I</span></button>
+            <button type="button" data-op="strike" aria-label="打ち消し線" title="打ち消し線（⌘Return）"><span class="g-s" aria-hidden="true">S</span></button>
+            <span class="tsep" aria-hidden="true"></span>
+            <button type="button" data-op="more" aria-label="この項目を削除" title="この項目を削除（⌘⇧⌫）"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M3 15.5h14M3 10h7M13.5 7.5l4 4M17.5 7.5l-4 4"/></svg></button>
+          </div>
+        </div>
         <span class="spacer"></span>
         <button type="button" class="ib" id="bUndo" data-op="undo" aria-label="戻す" title="戻す（⌘Z）" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
         <button type="button" class="ib" id="bRedo" data-op="redo" aria-label="やり直す" title="やり直す（⇧⌘Z）" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
         <button type="button" class="ib" id="bMenu" aria-label="メモの操作"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
         <button type="button" class="ib" id="bKbd" data-op="close" aria-label="キーボードを閉じる" title="キーボードを閉じる" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="9" rx="1.5"/><path d="M6 7h.5M9.75 7h.5M13.5 7h.5M7 10h6M7 15.5l3 2 3-2"/></svg></button>
-      </div>
-      <div class="wtools" id="wtools" role="toolbar" aria-label="項目の操作">
-        <div class="tb">
-          <button type="button" data-op="outdent" aria-label="字上げ" title="字上げ（⇧Tab）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M6.5 7.5 3.5 10l3 2.5"/></svg></button>
-          <button type="button" data-op="indent" aria-label="字下げ" title="字下げ（Tab）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M3.5 7.5l3 2.5-3 2.5"/></svg></button>
-          <button type="button" data-op="up" aria-label="上へ移動" title="上へ移動（⌘↑）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
-          <button type="button" data-op="down" aria-label="下へ移動" title="下へ移動（⌘↓）"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
-          <span class="tsep" aria-hidden="true"></span>
-          <button type="button" data-op="bold" aria-label="太字" title="太字（⌘B）"><span class="g-b" aria-hidden="true">B</span></button>
-          <button type="button" data-op="italic" aria-label="斜体" title="斜体（⌘I）"><span class="g-i" aria-hidden="true">I</span></button>
-          <button type="button" data-op="strike" aria-label="打ち消し線" title="打ち消し線（⌘Return）"><span class="g-s" aria-hidden="true">S</span></button>
-          <span class="tsep" aria-hidden="true"></span>
-          <button type="button" data-op="more" aria-label="項目の操作（削除）" title="項目の操作（削除）"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
-        </div>
       </div>
       <div class="mscroll" id="mscroll">
         <div class="mcol" id="mcol">
@@ -645,7 +654,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
             <span class="tsep gm" aria-hidden="true"></span>
             <button type="button" class="gm" data-op="strike" aria-label="打ち消し線"><span class="g-s" aria-hidden="true" style="font-size:17px">S</span></button>
             <span class="tsep gm" aria-hidden="true"></span>
-            <button type="button" class="gm" data-op="more" aria-label="項目の操作（削除）"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
+            <button type="button" class="gm" data-op="more" aria-label="この項目を削除"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M3 15.5h14M3 10h7M13.5 7.5l4 4M17.5 7.5l-4 4"/></svg></button>
             <button type="button" class="gs" data-op="bold" aria-label="太字"><span class="g-b" aria-hidden="true" style="font-size:17px">B</span></button>
             <button type="button" class="gs" data-op="italic" aria-label="斜体"><span class="g-i" aria-hidden="true" style="font-size:18px">I</span></button>
           </div>
@@ -666,7 +675,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.39';
+var VERSION='1.40';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1831,7 +1840,7 @@ outline.addEventListener('pointercancel', function(e){ if(idrag && e.pointerId==
 /* ---------- 道具 ---------- */
 /* キーボードを閉じるボタン：指で操作する端末で、題名・本文・アウトラインを書いている間だけ出す（1.37） */
 var COARSE=window.matchMedia('(pointer: coarse)');
-function kbdBtn(on){ var k=$('bKbd'); if(k) k.hidden=!(on && COARSE.matches); }
+function kbdBtn(on){ var k=$('bKbd'); if(k) k.hidden=!(on && COARSE.matches); var f=curFocus(); $('mhead').classList.toggle('editing', !!(f && f.f==='tx')); }
 document.addEventListener('focusin', function(){ var f=curFocus(); if(f){ S.last=f; showTools(true); } kbdBtn(!!f); });
 document.addEventListener('focusout', function(){ setTimeout(function(){ if(!curFocus()){ showTools(false); kbdBtn(false); } }, 150); });
 document.addEventListener('selectionchange', function(){
@@ -1860,7 +1869,7 @@ function doTool(k){
   else if(k==='delete') deleteItem(L.id);
   else op(k, L.id);
 }
-[ftools, $('wtools'), $('mhead')].forEach(function(bar){
+[ftools, $('mhead')].forEach(function(bar){
   bar.addEventListener('mousedown', function(e){ if(e.target.closest('[data-op]')) e.preventDefault(); });
   bar.addEventListener('touchend', function(e){ var b=e.target.closest('[data-op]'); if(!b) return; e.preventDefault(); if(!b.disabled) doTool(b.dataset.op); }, { passive:false });
   bar.addEventListener('click', function(e){ var b=e.target.closest('[data-op]'); if(b && !b.disabled) doTool(b.dataset.op); });
