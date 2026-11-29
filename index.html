@@ -539,6 +539,10 @@ body.nosel{-webkit-user-select:none;user-select:none}
 #syncMark .m{display:none}
 #syncMark[data-st="done"] .m-done,#syncMark[data-st="busy"] .m-busy,#syncMark[data-st="off"] .m-off,#syncMark[data-st="err"] .m-err{display:inline}
 #syncMark[data-st="err"]{color:var(--danger)}
+/* 歯車（設定）の絵の右端から雲（同期）の絵の左端までを16に（1.36）。
+   前は25.75（帯の部品の間隔10＋ボタンの中の余白）。雲は右端のまま、歯車を9.75右へ寄せる（線の太さを含めた絵の端どうしで16）。
+   検索などは歯車と一緒に動くので、ほかのアイコンどうしの間隔は変わらない。部品の間隔10はどの幅でも同じ */
+#top #bSet{margin-right:-9.75px}
 </style>
 </head>
 <body>
@@ -641,7 +645,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.35';
+var VERSION='1.36';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
