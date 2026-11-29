@@ -695,6 +695,19 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx button.dan,.ctx button.dan:hover,.ctx button.dan:focus-visible{color:var(--danger)}
 .ctx button.dan:hover,.ctx button.dan:focus-visible{background:var(--sunken)}
 .ctx .cgap{flex:none;height:6px;background:var(--sunken)}
+/* ===== 右クリックのメニューの横に出すカテゴリの一覧（1.51） ===== */
+.ctx.csub{z-index:56;min-width:180px;max-width:300px;max-height:calc(100vh - 16px);overflow-y:auto}
+.csub button .lt{overflow:hidden;text-overflow:ellipsis}
+.ctx button.subon{background:var(--sunken)}
+.ctx button.cur,.ctx button.cur:hover{background:transparent;color:var(--muted);cursor:default}
+.ctx button .ck{width:14px;height:14px}
+/* ===== 見出しの行の右端の「×」（1.51） ===== */
+.shead{display:flex;align-items:center;gap:12px;min-width:0}
+.phead .shead{flex:1}
+.shead h2{flex:1 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-4px -11.3px -4px 0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg2)}
+.xbtn:hover{color:var(--fg);background:var(--sunken)}
+.xbtn svg{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -795,7 +808,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.50';
+var VERSION='1.51';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1417,7 +1430,7 @@ function openDeleted(){
         });
         dbox.append(b);
       });
-      var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', openSettings)); s.append(cr);
+      closeX(s, openSettings);
     });
   }, function(){ toast('以前の版を読み込めませんでした'); });
 }
@@ -2208,7 +2221,40 @@ rowsEl.addEventListener('pointercancel', function(e){ if(sw && e.pointerId===sw.
 
 /* 一覧の行を右クリック：コピー・カテゴリを移す・アーカイブ・削除 */
 var ctx=$('ctx'), ctxRow=null;
-function closeCtx(){ if(ctx.hidden) return; ctx.hidden=true; if(ctxRow) ctxRow.classList.remove('ctxon'); ctxRow=null; }
+var ctxSub=el('div','ctx csub'); ctxSub.id='ctxSub'; ctxSub.setAttribute('role','menu'); ctxSub.setAttribute('aria-label','移す先のカテゴリ'); ctxSub.hidden=true; document.body.append(ctxSub);
+var subT=0;
+ctxSub.addEventListener('pointerenter', function(){ clearTimeout(subT); });
+function closeSub(){ clearTimeout(subT); ctxSub.hidden=true; var o=ctx.querySelector('.subon'); if(o){ o.classList.remove('subon'); o.setAttribute('aria-expanded','false'); } }
+function closeCtx(){ closeSub(); if(ctx.hidden) return; ctx.hidden=true; if(ctxRow) ctxRow.classList.remove('ctxon'); ctxRow=null; }
+function openSub(m, anchor, focusFirst){
+  if(!ctxSub.hidden && anchor.classList.contains('subon')){ if(focusFirst){ var f0=ctxSub.querySelector('button:not(:disabled)'); if(f0) f0.focus(); } return; }
+  ctxSub.textContent=''; var mc=memoCat(m);
+  function add(label, cid){
+    var b=el('button', null); b.type='button'; b.setAttribute('role','menuitem'); b.append(el('span','lt',label));
+    if(cid===mc){ b.disabled=true; b.classList.add('cur'); var r=el('span','r'); r.innerHTML='<svg class="ck" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>'; b.append(r); b.setAttribute('aria-label', label+'（今のカテゴリ）'); }
+    else b.addEventListener('click', function(){ closeCtx(); moveMemoByDrag(m.id, cid); });
+    ctxSub.append(b);
+  }
+  add('未分類', '');
+  S.cats.forEach(function(c){ add(c.name||'無題のカテゴリ', c.id); });
+  ctxSub.append(el('div','cgap'));
+  var nb=el('button', null); nb.type='button'; nb.setAttribute('role','menuitem'); nb.append(el('span','lt','新しいカテゴリ…'));
+  nb.addEventListener('click', function(){ closeCtx(); openMovePicker(m.id); }); ctxSub.append(nb);
+  anchor.classList.add('subon'); anchor.setAttribute('aria-expanded','true');
+  ctxSub.hidden=false;
+  var cr=ctx.getBoundingClientRect(), ar=anchor.getBoundingClientRect(), w=ctxSub.offsetWidth, h=ctxSub.offsetHeight;
+  var left=cr.right-1; if(left+w > window.innerWidth-8) left=cr.left-w+1;
+  ctxSub.style.left=Math.max(8, left)+'px';
+  ctxSub.style.top=Math.max(8, Math.min(ar.top-1, window.innerHeight-h-8))+'px';
+  if(focusFirst){ var f=ctxSub.querySelector('button:not(:disabled)'); if(f) f.focus(); }
+}
+ctxSub.addEventListener('keydown', function(e){
+  var bs=Array.prototype.slice.call(ctxSub.querySelectorAll('button:not(:disabled)')), i=bs.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'){ e.preventDefault(); bs[(i+1)%bs.length].focus(); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); bs[(i-1+bs.length)%bs.length].focus(); }
+  else if(e.key==='ArrowLeft' || e.key==='Escape'){ e.preventDefault(); var a=ctx.querySelector('.subon'); closeSub(); if(a) a.focus(); }
+  else if(e.key==='Tab'){ e.preventDefault(); closeCtx(); }
+});
 function copyMemo(m){
   var t=textOf(m);
   function fail(){
@@ -2225,10 +2271,17 @@ rowsEl.addEventListener('contextmenu', function(e){
   function item(label, fn, cls, chev){
     var b=el('button', cls||null); b.type='button'; b.setAttribute('role','menuitem'); b.append(el('span','lt',label));
     if(chev){ var r=el('span','r'); r.innerHTML=CHEV; b.append(r); }
-    b.addEventListener('click', function(){ closeCtx(); fn(); }); ctx.append(b); return b;
+    b.addEventListener('click', function(){ closeCtx(); fn(); });
+    b.addEventListener('pointerenter', function(){ clearTimeout(subT); if(!ctxSub.hidden) subT=setTimeout(closeSub, 300); });
+    b.addEventListener('focus', function(){ if(!b.matches(':hover')) closeSub(); }); ctx.append(b); return b;
   }
   item('テキストとしてコピー', function(){ copyMemo(m); });
-  item('カテゴリを移す', function(){ openMovePicker(m.id); }, null, true);
+  var mv=el('button','hassub'); mv.type='button'; mv.setAttribute('role','menuitem'); mv.setAttribute('aria-haspopup','menu'); mv.setAttribute('aria-expanded','false');
+  mv.append(el('span','lt','カテゴリを移す')); var mvr=el('span','r'); mvr.innerHTML=CHEV; mv.append(mvr);
+  mv.addEventListener('pointerenter', function(e){ clearTimeout(subT); if(e.pointerType!=='touch') openSub(m, mv, false); });
+  mv.addEventListener('click', function(){ openSub(m, mv, true); });
+  mv.addEventListener('keydown', function(e){ if(e.key==='ArrowRight'){ e.preventDefault(); e.stopPropagation(); openSub(m, mv, true); } });
+  ctx.append(mv);
   ctx.append(el('div','cgap'));
   item(m.archived ? 'アーカイブから一覧に戻す' : 'メモをアーカイブ', function(){ archiveMemo(m); });
   item('メモを削除', function(){ deleteMemoNow(m); }, 'dan');
@@ -2245,7 +2298,7 @@ ctx.addEventListener('keydown', function(e){
   else if(e.key==='ArrowUp'){ e.preventDefault(); bs[(i-1+bs.length)%bs.length].focus(); }
   else if(e.key==='Escape' || e.key==='Tab'){ e.preventDefault(); closeCtx(); }
 });
-document.addEventListener('pointerdown', function(e){ if(!ctx.hidden && !ctx.contains(e.target)) closeCtx(); }, true);
+document.addEventListener('pointerdown', function(e){ if(!ctx.hidden && !ctx.contains(e.target) && !ctxSub.contains(e.target)) closeCtx(); }, true);
 window.addEventListener('blur', closeCtx);
 window.addEventListener('resize', closeCtx);
 rowsEl.addEventListener('scroll', closeCtx);
@@ -2261,13 +2314,20 @@ function endSearch(){ S.q=''; $('q').value=''; $('qn').value=''; $('sbar').hidde
 $('bSearchEnd').addEventListener('click', endSearch);
 
 /* ---------- シート ---------- */
-function openSheet(fill){ sheet.textContent=''; sheet.className='sheet'; fill(sheet); ov.hidden=false; var f=sheet.querySelector('input:not([type=checkbox]),button'); if(f && f.matches('.li,.aback')){ sheet.setAttribute('tabindex','-1'); f=sheet; } if(f && !NARROW.matches) f.focus({ preventScroll:true }); }
+function openSheet(fill){ sheet.textContent=''; sheet.className='sheet'; fill(sheet); ov.hidden=false; var f=sheet.querySelector('input:not([type=checkbox]),button:not(.xbtn)'); if(!f || f.matches('.li,.aback')){ sheet.setAttribute('tabindex','-1'); f=sheet; } if(f && !NARROW.matches) f.focus({ preventScroll:true }); }
 function closeSheet(){ ov.hidden=true; }
 ov.addEventListener('click', function(e){ if(e.target===ov) closeSheet(); });
 document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !ov.hidden) closeSheet(); });
 function sb(label, cls, fn, n){ var b=el('button','sb'+(cls?' '+cls:''), label); b.type='button'; if(n!=null) b.append(el('span','n',String(n))); b.addEventListener('click', fn); return b; }
 function btn(label, cls, fn){ var b=el('button','btn'+(cls?' '+cls:''), label); b.type='button'; b.addEventListener('click', fn); return b; }
-function closeRow(s, label){ var r=el('div','btnrow'); r.append(btn(label||'閉じる','plain', closeSheet)); s.append(r); }
+function closeX(s, fn){
+  var x=el('button','xbtn'); x.type='button'; x.setAttribute('aria-label','閉じる'); x.title='閉じる';
+  x.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+  x.addEventListener('click', fn || closeSheet);
+  var h=s.querySelector('h2');
+  if(h){ var hd=el('div','shead'); h.replaceWith(hd); hd.append(h, x); } else s.prepend(x);
+}
+function closeRow(s){ closeX(s); }
 function short(t){ t=(t||'').trim()||'無題'; return t.length>18 ? t.slice(0,18)+'…' : t; }
 function toast(t, label, fn, ms){
   var e=$('toast'); e.textContent=''; e.append(document.createTextNode(t));
@@ -2293,7 +2353,7 @@ function openMovePicker(id){
     nc.append(inp, mgo);
     nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } go(addCategory(v).id); });
     nc.classList.add('addrow'); nc.insertBefore(el('span','aplus'), inp); nc.firstChild.innerHTML='<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg>'; inp.placeholder='新しいカテゴリ'; pk.classList.add('plist'); pk.append(nc);
-    closeRow(s, 'やめる');
+    closeX(s);
   });
 }
 $('chip').addEventListener('click', function(){ if(S.cur) openMovePicker(S.cur); });
@@ -2356,7 +2416,7 @@ function openCatEditor(focusNew, back){
     nc.append(inp, go);
     nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } addCategory(v); inp.value=''; draw(); renderSide(); renderTabs(); inp.focus(); });
     nc.classList.add('addrow'); nc.insertBefore(el('span','aplus'), inp); nc.firstChild.innerHTML='<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg>'; inp.placeholder='新しいカテゴリ'; cframe.append(nc);
-    var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', back || closeSheet)); s.append(cr);
+    closeX(s, back || closeSheet);
     if(focusNew) setTimeout(function(){ inp.focus(); }, 60);
   });
 }
@@ -2457,7 +2517,7 @@ function openSettings(){
     s.classList.add('panel');
     function group(title){ var g=el('div','pgroup'); g.append(el('h3',null,title)); s.append(g); return g; }
     function row(){ var r=el('div','pbtns'); for(var i=0;i<arguments.length;i++) r.append(arguments[i]); return r; }
-    var hd=el('div','phead'); hd.append(el('h2',null,'設定'), btn('閉じる','', closeSheet)); s.append(hd);
+    var hd=el('div','phead'); hd.append(el('h2',null,'設定')); s.append(hd); closeX(s);
     var g=group('カテゴリ');
     var na=countIn('archive');
     g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); }),
