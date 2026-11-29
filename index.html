@@ -575,6 +575,8 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .mhead .wtools .tb button:hover{background:var(--sunken)}
 /* 狭い画面（Mac の狭い窓など）では、道具どうしのすき間をなくして収める */
 @media (max-width:899px){ .mhead .wtools .tb{gap:0} }
+/* 虫眼鏡の絵の右端から歯車の絵の左端までを16に（1.42）。前は29.55。虫眼鏡を13.55右へ寄せる（押せる範囲が歯車と3.5ほど重なるが、重なった所は歯車が受け取る） */
+#top #bSearch{margin-right:-13.55px}
 </style>
 </head>
 <body>
@@ -675,7 +677,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.41';
+var VERSION='1.42';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
