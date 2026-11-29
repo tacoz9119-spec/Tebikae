@@ -708,6 +708,12 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .xbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-4px -11.3px -4px 0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg2)}
 .xbtn:hover{color:var(--fg);background:var(--sunken)}
 .xbtn svg{width:16px;height:16px}
+/* ===== メニュー類の行の高さと文字（1.52） ===== */
+.lst>.li,.vlist>.li.vgo,.pick.plist>button,.clist .crow,.newcat.addrow,.clist>div>p{min-height:34px;font-size:14px}
+.alist .arow{min-height:34px;padding-top:6px;padding-bottom:6px}
+.ctx button{min-height:32px;font-size:14px}
+.seg,.sheet.panel .seg{height:32px}
+.sheet.panel .sform .lst input,.sheet.panel .sform .lst input:focus,.clist .crow input,.clist .crow input:focus,.newcat.addrow input,.newcat.addrow input:focus,#mvnew,#mvnew:focus{height:34px;font-size:var(--fs)}
 </style>
 </head>
 <body>
@@ -808,7 +814,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.51';
+var VERSION='1.52';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2529,7 +2535,7 @@ function openSettings(){
     g.append(el('p','small','文字の大きさと配色は、この端末に記憶されます。'));
     g=group('バックアップ');
     var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
-    g.append(lst(li('すべてのメモをバックアップ', 'Tebikae-backup-日付.json', false, function(){ exportBackup(msg); }, 'wrap'),
+    g.append(lst(li('すべてをバックアップ', 'Tebikae-backup-日付.json', false, function(){ exportBackup(msg); }, 'wrap'),
                  li('バックアップから戻す', null, false, function(){ $('fileIn').value=''; $('fileIn').click(); }),
                  li('削除したメモを戻す', null, true, openDeleted)));
     g.append(msg);
