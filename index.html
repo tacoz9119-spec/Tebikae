@@ -675,7 +675,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.40';
+var VERSION='1.41';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2446,6 +2446,22 @@ document.addEventListener('beforeinput', function(e){
 /* 画面の変化 */
 NARROW.addEventListener('change', function(){ if(!S.cur) S.view='list'; render(); });
 if(WIDE.addEventListener) WIDE.addEventListener('change', function(){ if(!mdrag) renderList(); });
+/* iPhone ではキーボードが出ると、画面の大きさは変わらず、見えている範囲だけが下へずれる。
+   上の帯は「画面のいちばん上」に止めているので、ずれた分だけ見えている範囲の上の外に出てしまう。
+   見えている範囲のずれ（visualViewport.offsetTop）の分だけ、帯の止める位置を下げて、いつも見える場所に置く（1.41） */
+(function(){
+  var vv=window.visualViewport; if(!vv) return;
+  var raf=0, last=-1;
+  function sync(){
+    raf=0;
+    var off=NARROW.matches ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    if(off===last) return; last=off;
+    [$('top'), $('mhead')].forEach(function(h){ if(h) h.style.top = off ? 'calc(env(safe-area-inset-top, 0px) + '+off+'px)' : ''; });
+  }
+  function ask(){ if(!raf) raf=requestAnimationFrame(sync); }
+  vv.addEventListener('resize', ask); vv.addEventListener('scroll', ask); window.addEventListener('scroll', ask, { passive:true });
+  NARROW.addEventListener('change', ask); document.addEventListener('focusin', ask); document.addEventListener('focusout', function(){ setTimeout(ask, 300); });
+})();
 window.addEventListener('resize', function(){ clearTimeout(sizeTimer); sizeTimer=setTimeout(function(){ sizeAll(); placeTools(); }, 120); });
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(sizeAll);
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') flushAll(); });
