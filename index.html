@@ -684,6 +684,17 @@ body.nosel{-webkit-user-select:none;user-select:none}
   .seg button,.sheet.panel .seg button{padding:0 8px}
 }
 @media (max-width:359px){ .seg button,.sheet.panel .seg button{font-size:13px} }
+/* ===== 右クリックのメニュー（1.48）：ほかの一覧と同じ行の形 ===== */
+.ctx{min-width:220px;padding:0;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ctx button{position:relative;display:flex;align-items:center;gap:0;min-height:var(--rowh);padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:calc(var(--rowf) + var(--dfs));text-align:left;white-space:nowrap}
+.ctx button+button::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+.ctx button .lt{flex:1 1 auto}
+.ctx button .r{flex:none;display:inline-flex;align-items:center;margin-left:auto;padding-left:16px;color:var(--muted)}
+.ctx button .chev{width:16px;height:16px;margin-right:-4px}
+.ctx button:hover,.ctx button:focus-visible{background:var(--sunken);color:var(--fg);outline:none}
+.ctx button.dan,.ctx button.dan:hover,.ctx button.dan:focus-visible{color:var(--danger)}
+.ctx button.dan:hover,.ctx button.dan:focus-visible{background:var(--sunken)}
+.ctx .cgap{flex:none;height:6px;background:var(--sunken)}
 </style>
 </head>
 <body>
@@ -784,7 +795,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.47';
+var VERSION='1.48';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2211,15 +2222,16 @@ rowsEl.addEventListener('contextmenu', function(e){
   var m=S.memos.get(r.dataset.id); if(!m) return;
   e.preventDefault(); closeCtx();
   ctx.textContent='';
-  function item(label, icon, fn, cls){
-    var b=el('button', cls||null); b.type='button'; b.setAttribute('role','menuitem'); b.innerHTML=icon; b.append(document.createTextNode(label));
+  function item(label, fn, cls, chev){
+    var b=el('button', cls||null); b.type='button'; b.setAttribute('role','menuitem'); b.append(el('span','lt',label));
+    if(chev){ var r=el('span','r'); r.innerHTML=CHEV; b.append(r); }
     b.addEventListener('click', function(){ closeCtx(); fn(); }); ctx.append(b); return b;
   }
-  item('コピー', ICON.copy, function(){ copyMemo(m); });
-  item('カテゴリを移す…', ICON.move, function(){ openMovePicker(m.id); });
-  ctx.append(el('hr'));
-  item(m.archived ? '一覧に戻す' : 'アーカイブ', ICON.box, function(){ archiveMemo(m); });
-  item('削除', ICON.trash, function(){ deleteMemoNow(m); }, 'dan');
+  item('テキストとしてコピー', function(){ copyMemo(m); });
+  item('カテゴリを移す', function(){ openMovePicker(m.id); }, null, true);
+  ctx.append(el('div','cgap'));
+  item(m.archived ? 'アーカイブから一覧に戻す' : 'メモをアーカイブ', function(){ archiveMemo(m); });
+  item('メモを削除', function(){ deleteMemoNow(m); }, 'dan');
   ctxRow=r; r.classList.add('ctxon');
   ctx.hidden=false;
   var w=ctx.offsetWidth, h=ctx.offsetHeight;
@@ -2302,7 +2314,7 @@ function openCatEditor(focusNew, back){
         var inp=document.createElement('input'); inp.type='text'; inp.value=c.name; inp.setAttribute('aria-label','カテゴリの名前'); inp.id='cn-'+c.id;
         inp.addEventListener('input', function(){ c.name=inp.value; saveMeta(); renderSide(); renderTabs(); });
         var del=el('button','ib'); del.type='button'; del.innerHTML=ICON.x; del.setAttribute('aria-label','「'+(c.name||'無題')+'」を削除');
-        del.addEventListener('click', function(){ confirmDelCat(c, back); });
+        del.addEventListener('click', function(){ delCatNow(c, back); });
         r.append(g, inp, del); list.append(r);
       });
     }
@@ -2348,19 +2360,19 @@ function openCatEditor(focusNew, back){
     if(focusNew) setTimeout(function(){ inp.focus(); }, 60);
   });
 }
-function confirmDelCat(c, back){
-  var n=0; S.memos.forEach(function(m){ if(m.cat===c.id) n++; });
-  openSheet(function(s){
-    s.append(el('h2',null,'「'+(c.name||'無題のカテゴリ')+'」を削除しますか？'));
-    s.append(el('p',null, n ? 'このカテゴリのメモ'+n+'件は、未分類に移ります。メモは消えません。' : 'このカテゴリにメモはありません。'));
-    var r=el('div','btnrow');
-    r.append(btn('やめる','', function(){ openCatEditor(false, back); }), btn('削除する','pri', function(){
-      S.cats=S.cats.filter(function(x){ return x.id!==c.id; });
-      S.memos.forEach(function(m){ if(m.cat===c.id){ m.cat=''; touch(m); } });
-      if(S.sel===c.id) S.sel='inbox';
-      saveMeta(); render(); openCatEditor(false, back);
-    }));
-    s.append(r);
+function delCatNow(c, back){
+  var at=S.cats.indexOf(c), moved=[], wasSel=S.sel===c.id, name=c.name||'無題のカテゴリ';
+  S.cats=S.cats.filter(function(x){ return x.id!==c.id; });
+  S.memos.forEach(function(m){ if(m.cat===c.id){ m.cat=''; touch(m); moved.push(m.id); } });
+  if(wasSel) S.sel='inbox';
+  saveMeta(); render(); openCatEditor(false, back);
+  toast('「'+short(name)+'」を削除しました'+(moved.length ? '。メモ'+moved.length+'件は未分類に移りました' : ''), '元に戻す', function(){
+    if(S.cats.some(function(x){ return x.id===c.id; })) return;
+    S.cats.splice(Math.max(0, Math.min(at, S.cats.length)), 0, { id:c.id, name:c.name });
+    moved.forEach(function(id){ var m=S.memos.get(id); if(m && m.cat===''){ m.cat=c.id; touch(m); } });
+    if(wasSel && S.sel==='inbox') S.sel=c.id;
+    saveMeta(); render();
+    if(!ov.hidden && sheet.querySelector('.clist')) openCatEditor(false, back);
   });
 }
 
@@ -2495,27 +2507,23 @@ $('fileIn').addEventListener('change', function(){
     var ok=data && data.app==='Tebikae' && (Array.isArray(data.memos) || Array.isArray(data.notes));
     if(!ok){ openSheet(function(s){ s.append(el('h2',null,'このファイルは読み込めません')); s.append(el('p',null,'Tebikaeで保存したバックアップ（Tebikae-backup-日付.json）を選んでください。')); closeRow(s); }); return; }
     if(Array.isArray(data.memos)){
-      openSheet(function(s){
-        s.append(el('h2',null,'バックアップから戻しますか？'));
-        s.append(el('p',null,'今あるメモ'+S.memos.size+'件とカテゴリを、バックアップのメモ'+data.memos.length+'件とカテゴリに置き換えます。今のメモは残りません。'));
-        var r=el('div','btnrow'); r.append(btn('やめる','', closeSheet), btn('置き換える','pri', function(){ closeSheet(); applyBackup(data); })); s.append(r);
-      });
+      closeSheet(); applyBackup(data, true);
     } else {
-      var arr=data.notes.filter(function(x){ return x && typeof x==='object'; });
-      openSheet(function(s){
-        s.append(el('h2',null,'以前のノートを読み込みますか？'));
-        s.append(el('p',null,'以前の形のバックアップです。ノート'+arr.length+'件を、未分類のメモとして加えます。今のメモはそのまま残ります。'));
-        var r=el('div','btnrow'); r.append(btn('やめる','', closeSheet), btn('加える','pri', function(){
-          closeSheet(); var now=Date.now();
-          arr.forEach(function(x){ var m=deserialize(uid(), { title:x.title, body:'', cat:'', created:x.created||now, updated:now, hideDone:x.hideDone, items:x.items }); S.memos.set(m.id, m); markDirty(m.id); });
-          render(); toast(arr.length+'件を未分類に加えました');
-        })); s.append(r);
-      });
+      var arr=data.notes.filter(function(x){ return x && typeof x==='object'; }), now=Date.now(), added=[];
+      closeSheet();
+      arr.forEach(function(x){ var m=deserialize(uid(), { title:x.title, body:'', cat:'', created:x.created||now, updated:now, hideDone:x.hideDone, items:x.items }); S.memos.set(m.id, m); markDirty(m.id); added.push(m.id); });
+      render();
+      toast('以前のノート'+arr.length+'件を、未分類のメモとして加えました', '元に戻す', function(){
+        added.forEach(function(id){ if(!S.memos.has(id)) return; S.memos.delete(id); H.delete(id); removeMemoDoc(id); if(S.cur===id){ S.cur=null; S.view='list'; } });
+        render(); toast('加えたメモを取り消しました');
+      }, 12000);
     }
   };
   rd.readAsText(f);
 });
-function applyBackup(data){
+function applyBackup(data, undoable){
+  var prev=null;
+  if(undoable){ flushAll(); prev={ categories:S.cats.map(function(c){ return { id:c.id, name:c.name }; }), memos:sortedMemos().map(function(m){ var x=serialize(m); x.id=m.id; return x; }) }; }
   var old=Array.from(S.memos.keys()), now=Date.now();
   S.memos.forEach(function(m){ verSave(m, 'removed'); });
   S.memos.clear(); S.held.clear(); H.clear(); S.cur=null; S.view='list'; S.sel='inbox';
@@ -2524,7 +2532,8 @@ function applyBackup(data){
   data.memos.forEach(function(x){ if(!x || typeof x!=='object') return; var id=(typeof x.id==='string' && /^[A-Za-z0-9_-]{1,80}$/.test(x.id)) ? x.id : uid(); if(id==='_meta') id=uid(); keep.add(id); var m=deserialize(id, x); m.updated=now; S.memos.set(id, m); markDirty(id); });
   saveMeta();
   old.forEach(function(id){ if(!keep.has(id)) removeMemoDoc(id); });
-  render(); toast('バックアップから戻しました');
+  render();
+  if(prev) toast('バックアップから戻しました（メモ'+data.memos.length+'件）', '元に戻す', function(){ applyBackup(prev, false); toast('戻す前の状態に戻しました'); }, 12000);
 }
 
 /* ⌘Z・⇧⌘Z・⌘N */
