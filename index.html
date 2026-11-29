@@ -588,6 +588,42 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .newcat input,#mvnew{background:var(--sunken);border:1px solid transparent}
 .newcat input:focus,#mvnew:focus{background:var(--surface);border-color:var(--fg);outline:none}
 .newcat input::placeholder,#mvnew::placeholder{color:var(--muted);opacity:1}
+/* ===== 入力の行（1.44） ===== */
+/* メモの一覧の先頭「＋ メモを書く」：一覧の行と同じ高さ・同じ文字の位置。書いている間も見た目は変えない */
+.qform{display:flex;align-items:center;gap:0;height:var(--rowh);margin-bottom:0}
+.qform .aplus{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:100%;color:var(--muted)}
+.qform input,.qform input:focus{flex:1;min-width:0;height:100%;margin-left:8px;padding:0;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:calc(var(--rowf) + var(--dfs));outline:none}
+.qform input::placeholder{color:var(--muted);opacity:1}
+/* 矢印：枠も背景もなし。中心を一覧の行の「移す」の中心（行の右端から32）にそろえる */
+.qform .go,.newcat .go{position:static;flex:none;width:32px;height:32px;margin:0 16px 0 6px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--fg);transform:none;display:inline-flex;align-items:center;justify-content:center}
+.qform .go::before,.newcat .go::before{display:none}
+.qform .go svg,.newcat .go svg{width:16px;height:16px}
+#rows.qjoin{margin-top:0}
+#rows.qjoin .grp>.row:first-child::before{content:"";display:block;position:absolute;z-index:2;top:0;left:10px;right:10px;height:1px;background:var(--sep)}
+@media (max-width:759px){
+  .qform{box-sizing:content-box;margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+  .qform .aplus{width:30px;margin-left:4px}
+  .qform input,.qform input:focus{margin-left:10px}
+  .qform.joined{border-bottom:0;border-radius:14px 14px 0 0}
+  #rows.qjoin .grp{border-top:0;border-top-left-radius:0;border-top-right-radius:0}
+  #rows.qjoin .grp>.row:first-child{border-top-left-radius:0;border-top-right-radius:0}
+  #rows.qjoin .grp>.row:first-child::before{left:16px;right:0}
+}
+/* カテゴリの編集・メモを移す画面：メモの一覧と同じ形の一覧（枠で囲み、行のあいだに区切り線）。最後の行が「＋ 新しいカテゴリ」 */
+.clist,.pick.plist{display:flex;flex-direction:column;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.clist>div>p{margin:0;padding:0 16px;min-height:var(--rowh);display:flex;align-items:center;color:var(--muted)}
+.clist .crow,.newcat.addrow,.pick.plist>button{position:relative;min-height:var(--rowh);margin:0;padding:0 4px;gap:6px;background:transparent;border:0;border-radius:0}
+.clist .crow+.crow::before,.clist>div:not(:empty)+.newcat::before,.pick.plist>button+button::before,.pick.plist>button+.newcat::before{content:"";position:absolute;top:0;left:44px;right:0;height:1px;background:var(--sep)}
+.clist .crow .grip{flex:none;width:32px;height:32px}
+.clist .crow input,.clist .crow input:focus,.newcat.addrow input,.newcat.addrow input:focus{flex:1;min-width:0;height:var(--rowh);margin:0;padding:0 4px;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:calc(var(--rowf) + var(--dfs));outline:none}
+.newcat.addrow input::placeholder{color:var(--muted);opacity:1}
+.newcat.addrow{display:flex;align-items:center}
+.newcat.addrow .aplus{flex:none;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.newcat.addrow .go{margin:0}
+.pick.plist>button{display:flex;align-items:center;padding:0 4px 0 46px;font-size:calc(var(--rowf) + var(--dfs));text-align:left;color:var(--fg)}
+.pick.plist>button:hover{background:var(--sunken)}
+.pick.plist>button .n{flex:none;width:32px;margin-left:auto;text-align:center;font-size:12px}
+#mvnew,#mvnew:focus{height:var(--rowh);padding:0 4px;border:0;border-radius:0;background:transparent;font-size:calc(var(--rowf) + var(--dfs))}
 </style>
 </head>
 <body>
@@ -617,7 +653,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
       <div class="ph lhead" id="lhead"><b id="lname"></b><span class="n" id="lcount"></span></div>
       <form class="qform" id="qform" autocomplete="off">
         <label class="sr" for="qin">新しいメモ</label>
-        <input id="qin" type="text" placeholder="メモを書く" enterkeyhint="done">
+        <span class="aplus" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></span><input id="qin" type="text" placeholder="メモを書く" enterkeyhint="done">
         <button type="submit" class="go" aria-label="メモを追加"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.5v11M5 10.5l5 5 5-5"/></svg></button>
       </form>
       <div class="rows" id="rows"></div>
@@ -688,7 +724,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.43';
+var VERSION='1.44';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2137,7 +2173,10 @@ rowsEl.addEventListener('scroll', closeCtx);
 /* 検索 */
 $('q').addEventListener('input', function(){ S.q=this.value.trim(); renderList(); });
 $('qn').addEventListener('input', function(){ S.q=this.value.trim(); renderList(); });
-$('bSearch').addEventListener('click', function(){ $('sbar').hidden=false; $('tabs').style.display='none'; $('qform').style.display='none'; $('qn').focus(); });
+$('bSearch').addEventListener('click', function(){ $('sbar').hidden=false; $('tabs').style.display='none'; $('qform').style.display='none'; syncQ(); $('qn').focus(); });
+/* 「＋ メモを書く」の行を一覧の先頭の行としてつなげる（一覧に行があるときだけ。1.44） */
+function syncQ(){ var q=$('qform'), on=!q.hidden && q.style.display!=='none' && !!rowsEl.querySelector('.grp .row[data-id]'); rowsEl.classList.toggle('qjoin', on); q.classList.toggle('joined', on); }
+(function(){ var rl=renderList; renderList=function(){ var r=rl.apply(this, arguments); syncQ(); return r; }; })();
 function endSearch(){ S.q=''; $('q').value=''; $('qn').value=''; $('sbar').hidden=true; $('tabs').style.display=''; $('qform').style.display=''; renderList(); }
 $('bSearchEnd').addEventListener('click', endSearch);
 
@@ -2173,7 +2212,7 @@ function openMovePicker(id){
     mgo.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15.5v-11M5 9.5l5-5 5 5"/></svg>';
     nc.append(inp, mgo);
     nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } go(addCategory(v).id); });
-    s.append(nc);
+    nc.classList.add('addrow'); nc.insertBefore(el('span','aplus'), inp); nc.firstChild.innerHTML='<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg>'; inp.placeholder='新しいカテゴリ'; pk.classList.add('plist'); pk.append(nc);
     closeRow(s, 'やめる');
   });
 }
@@ -2185,7 +2224,7 @@ function openCatEditor(focusNew, back){
   openSheet(function(s){
     s.append(el('h2',null,'カテゴリの編集'));
     s.append(el('p',null,'名前はその場で書き換えられます。左のつまみをドラッグすると、並びを変えられます。'));
-    var list=el('div'); s.append(list);
+    var list=el('div'), cframe=el('div','clist'); cframe.append(list); s.append(cframe);
     function draw(){
       list.textContent='';
       if(!S.cats.length) list.append(el('p',null,'カテゴリはまだありません。'));
@@ -2236,7 +2275,7 @@ function openCatEditor(focusNew, back){
     go.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15.5v-11M5 9.5l5-5 5 5"/></svg>';
     nc.append(inp, go);
     nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } addCategory(v); inp.value=''; draw(); renderSide(); renderTabs(); inp.focus(); });
-    s.append(nc);
+    nc.classList.add('addrow'); nc.insertBefore(el('span','aplus'), inp); nc.firstChild.innerHTML='<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg>'; inp.placeholder='新しいカテゴリ'; cframe.append(nc);
     var cr=el('div','btnrow'); cr.append(btn('閉じる','plain', back || closeSheet)); s.append(cr);
     if(focusNew) setTimeout(function(){ inp.focus(); }, 60);
   });
