@@ -847,6 +847,12 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .tab.tarch{gap:4px}
 .tab.tarch svg{flex:none;color:var(--muted)}
 .tab.tarch.on svg{color:var(--fg)}
+/* ===== 1.58：広い画面では列とメモの中身を少しずつ広げる（右に空白が広がらないように） ===== */
+@media (min-width:1300px){
+  #side{width:clamp(210px, calc(210px + (100vw - 1300px) * 0.125), 260px)}
+  #listCol{width:clamp(378px, calc(378px + (100vw - 1300px) * 0.23), 470px)}
+  .mcol{max-width:clamp(720px, calc(720px + (100vw - 1300px) * 0.2), 800px)}
+}
 </style>
 </head>
 <body>
@@ -947,7 +953,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.57';
+var VERSION='1.58';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
