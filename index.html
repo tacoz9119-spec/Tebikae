@@ -834,6 +834,19 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .arow .aback{margin-right:0}
 /* ===== 1.56：選んでいるものは太字にせず、地の色だけで示す ===== */
 .si.on,.si.on .n,.archlink.on,.tab.on,.row.on .rt,.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{font-weight:400}
+/* ===== 1.57：アーカイブの入口 ===== */
+/* 左の列：「＋ カテゴリを追加」の下に細い線を引き、カテゴリと同じ形の行として置く */
+#side .archlink{position:relative;display:flex;align-items:center;gap:6px;min-height:34px;margin-top:17px;padding:5px 10px;border:0;border-radius:4px;background:transparent;color:var(--fg2);font-size:14px;font-weight:400}
+#side .archlink::before{content:"";position:absolute;left:0;right:0;top:-9px;height:1px;background:var(--hair)}
+#side .archlink svg{flex:none;color:var(--muted)}
+#side .archlink .an{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side .archlink:hover{background:var(--hov)}
+#side .archlink.on,#side .archlink.on:hover{background:var(--sel);color:var(--fg);font-weight:400}
+/* タブ：一番右、縦線で区切って箱の印と件数だけ */
+.tabs .tsepv{flex:none;align-self:center;width:1px;height:16px;margin:0 6px;background:var(--line)}
+.tab.tarch{gap:4px}
+.tab.tarch svg{flex:none;color:var(--muted)}
+.tab.tarch.on svg{color:var(--fg)}
 </style>
 </head>
 <body>
@@ -934,7 +947,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.56';
+var VERSION='1.57';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1642,18 +1655,28 @@ function renderSide(){
     b.append(el('span',null,c.name), el('span','n',String(countIn(c.id)))); s.append(b);
   });
   var add=el('button','dash','＋ カテゴリを追加'); add.type='button'; add.addEventListener('click', function(){ openCatEditor(true); }); s.append(add);
-  var al=el('button','archlink'+(S.sel==='archive'?' on':'')); al.type='button'; al.dataset.sel='archive'; al.innerHTML=ICON.box; al.append(document.createTextNode('アーカイブ　'+countIn('archive')+'件')); s.append(al);
+  var al=el('button','si archlink'+(S.sel==='archive'?' on':'')); al.type='button'; al.dataset.sel='archive'; al.innerHTML=ICON.box;
+  if(S.sel==='archive') al.setAttribute('aria-current','true');
+  al.append(el('span','an','アーカイブ'), el('span','n',String(countIn('archive')))); s.append(al);
 }
 function renderTabs(){
   var t=$('tabs'), keep=t.scrollLeft; t.textContent='';
-  var list=catList(); if(S.sel==='archive') list.push({ id:'archive', name:'アーカイブ' });
+  var list=catList();
   list.forEach(function(c){
     var b=el('button','tab'+(S.sel===c.id?' on':'')); b.type='button'; b.dataset.sel=c.id; b.append(document.createTextNode(c.name));
     if(S.sel===c.id) b.setAttribute('aria-current','page');
     b.append(el('span','n',String(countIn(c.id))));
     t.append(b);
   });
+  t.append(el('span','tsepv'));
+  var ab=el('button','tab tarch'+(S.sel==='archive'?' on':'')); ab.type='button'; ab.dataset.sel='archive'; ab.innerHTML=ICON.box;
+  ab.setAttribute('aria-label','アーカイブ（'+countIn('archive')+'件）'); ab.title='アーカイブ';
+  if(S.sel==='archive') ab.setAttribute('aria-current','page');
+  ab.append(el('span','n',String(countIn('archive')))); t.append(ab);
   t.scrollLeft=keep;
+  /* 選んでいるタブが見えていなければ、見える位置まで送る */
+  var on=t.querySelector('.tab.on');
+  if(on && t.clientWidth){ if(on.offsetLeft < t.scrollLeft) t.scrollLeft=on.offsetLeft-8; else if(on.offsetLeft+on.offsetWidth > t.scrollLeft+t.clientWidth) t.scrollLeft=on.offsetLeft+on.offsetWidth-t.clientWidth+8; }
 }
 function selName(){ if(S.sel==='inbox') return '未分類'; if(S.sel==='archive') return 'アーカイブ'; return catName(S.sel); }
 function renderList(){
@@ -2639,9 +2662,7 @@ function openSettings(){
     function row(){ var r=el('div','pbtns'); for(var i=0;i<arguments.length;i++) r.append(arguments[i]); return r; }
     var hd=el('div','phead'); hd.append(el('h2',null,'設定')); s.append(hd); closeX(s);
     var g=group('カテゴリ');
-    var na=countIn('archive');
-    g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); }),
-                 li('アーカイブしたメモ', na ? na+'件' : null, true, function(){ closeSheet(); if(NARROW.matches && S.cur){ leaveCurrent(); S.cur=null; S.view='list'; } selectCat('archive'); render(); })));
+    g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); })));
     g=group('文字の大きさ');
     g.append(segOf([['l','大'],['m','中'],['s','小']], pref('size')||'m', function(v){ pref('size', v); applySize(); }));
     g=group('配色');
