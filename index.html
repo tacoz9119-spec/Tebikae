@@ -814,6 +814,24 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx button{padding:0 14px}
 .ctx button+button::before{display:none}
 .ctx .cgap{height:1px;margin:4px 0;background:var(--hair)}
+/* ===== 1.55：選んでいるものは、ごく薄い灰色の地に黒い文字。マウスを重ねた行は、それより薄い灰色 ===== */
+:root{--sel:#E6E9E9;--selfg:var(--fg);--selmut:var(--muted);--hov:#F0F1F1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sel:#2C3335;--selfg:var(--fg);--selmut:var(--muted);--hov:#262C2E}}
+:root[data-theme="dark"]{--sel:#2C3335;--selfg:var(--fg);--selmut:var(--muted);--hov:#262C2E}
+.si:hover,.dash:hover,.lst>button.li:hover,.vlist>.li.vgo:hover,.pick.plist>button:hover,.ctx button:hover,.ctx button:focus-visible,.seg button:hover,.sheet.panel .seg button:hover{background:var(--hov)}
+.si.on,.si.on:hover{background:var(--sel)}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--sel)}
+
+/* はみ出しをなくす：背景は線の幅の中に収め、行の文字と選択肢は見出しより10px右に置く */
+.lst>.li,.lst>.li.fi{padding-left:10px;padding-right:10px}
+.lst>button.li:hover,.vlist>.li.vgo:hover,.pick.plist>button:hover{box-shadow:none}
+.seg button:first-child,.sheet.panel .seg button:first-child{margin-left:0}
+.vlist .vrow{padding:8px 10px}
+.vlist .vrow.on{box-shadow:none}
+.vlist .vopen{padding:10px}
+.vlist>.li.vgo{padding:0 10px}
+.alist .arow{padding:6px 2px 6px 10px}
+.arow .aback{margin-right:0}
 </style>
 </head>
 <body>
@@ -914,7 +932,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.54';
+var VERSION='1.55';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
