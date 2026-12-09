@@ -832,6 +832,8 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .vlist>.li.vgo{padding:0 10px}
 .alist .arow{padding:6px 2px 6px 10px}
 .arow .aback{margin-right:0}
+/* ===== 1.56：選んでいるものは太字にせず、地の色だけで示す ===== */
+.si.on,.si.on .n,.archlink.on,.tab.on,.row.on .rt,.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{font-weight:400}
 </style>
 </head>
 <body>
@@ -932,7 +934,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.55';
+var VERSION='1.56';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
