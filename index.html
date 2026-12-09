@@ -706,6 +706,114 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx button{min-height:32px;font-size:14px}
 .seg,.sheet.panel .seg{height:32px}
 .sheet.panel .sform .lst input,.sheet.panel .sform .lst input:focus,.clist .crow input,.clist .crow input:focus,.newcat.addrow input,.newcat.addrow input:focus,#mvnew,#mvnew:focus{height:34px;font-size:var(--fs)}
+/* ===== 1.54：細い線と文字の強弱で組む（B案） ===== */
+:root{--hair:#E6E9E9;--sel:#3A4244;--selfg:#FCFCFB;--selmut:#C3C9CB}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--hair:#2C3335;--sel:#D9DDDE;--selfg:#1D2224;--selmut:#4F585A}}
+:root[data-theme="dark"]{--hair:#2C3335;--sel:#D9DDDE;--selfg:#1D2224;--selmut:#4F585A}
+
+/* 上の帯の検索：灰色の地をやめ、下に細い線 */
+.search,.sbar .search{background:transparent;border-radius:0;border-bottom:1px solid var(--line);padding:0 2px}
+
+/* 3つの列：枠と地の色をなくす */
+.pn{background:transparent;border:0;border-radius:0}
+.ph{border-bottom-color:var(--fg)}
+.lhead{padding-left:2px}
+.lhead::before{display:none}
+@media (min-width:760px){
+  #main{gap:0}
+  #side{align-self:stretch;padding:0 20px 10px 0;border-right:1px solid var(--hair)}
+  #listCol{padding:0 20px 10px;border-right:1px solid var(--hair)}
+  .mhead{border-bottom-color:var(--fg)}
+  /* 列の枠をなくして左右の余白が広がった分、一覧の列を広げて、題名が入る幅を今と同じにする */
+  #listCol{width:clamp(318px, calc(100vw - 782px), 378px)}
+}
+@media (min-width:760px) and (max-width:1099px){ #listCol{width:clamp(268px, calc(100vw - 552px), 338px)} }
+.keys{border-top-color:var(--hair)}
+.mt,.mtv{font-weight:700}
+
+/* 左の列のカテゴリ */
+.si{border-radius:4px}
+.si.on{background:var(--sel);color:var(--selfg)}
+.si.on .n{color:var(--selmut)}
+.dash,.dash:hover{justify-content:flex-start;min-height:34px;margin-top:4px;padding:0 10px;border:0;color:var(--muted);font-weight:400}
+.dash:hover{background:var(--sunken);color:var(--fg)}
+.archlink{border-top-color:var(--hair)}
+
+/* 横の狭い画面のカテゴリのタブ：選んでいるものは濃い灰色の地 */
+.tabs{border-bottom-color:var(--hair)}
+.tab{min-height:30px;margin:6px 0;padding:0 10px;border-bottom:0;border-radius:4px}
+.tab.on{background:var(--sel);color:var(--selfg);border-bottom:0}
+.tab.on .n{color:var(--selmut)}
+
+/* メモの一覧：枠をなくし、行のあいだにごく薄い線。選んでいる行は濃い灰色の地 */
+.row{background:var(--bg)}
+.row+.row::before{left:0;right:0;background:var(--hair)}
+.row.on{background:var(--sel);border-radius:4px}
+.row.on .rmain,.row.on .rt{color:var(--selfg)}
+.row.on .ex,.row.on .rbtn,.row.on .mgrip,.row.on .rsub{color:var(--selmut)}
+.row.on .rt{font-weight:500}
+.qform{border-bottom:1px solid var(--hair)}
+#rows.qjoin .grp>.row:first-child::before{display:none}
+@media (max-width:759px){
+  .rows .grp{background:transparent;border:0;border-radius:0}
+  .rows .row,.rows .row:first-child,.rows .row:last-child{border-radius:0}
+  .rows .row.on{border-radius:4px}
+  .rows .row+.row::before{left:0;right:0}
+  .qform,.qform.joined{background:transparent;border:0;border-bottom:1px solid var(--hair);border-radius:0;box-sizing:border-box}
+  #rows.qjoin .grp{border:0}
+}
+
+/* ===== メニュー類 ===== */
+/* 一覧の行：枠をなくし、上に濃い線、行のあいだにごく薄い線。文字は見出しと同じ左端から */
+.lst{border:0;border-top:1px solid var(--fg);border-radius:0;background:transparent;overflow:visible}
+.lst>.li{padding-left:0;padding-right:0;border-bottom:1px solid var(--hair)}
+.lst>.li+.li::before{display:none}
+.lst>button.li:hover{background:var(--sunken);box-shadow:-8px 0 0 var(--sunken),8px 0 0 var(--sunken)}
+.lst>.li.fi{padding-right:0}
+.sheet>.lst+.lst{margin-top:6px}
+/* 設定 */
+.sheet.panel{gap:22px}
+.sheet.panel .pgroup{gap:0}
+.sheet.panel h3{padding-bottom:6px}
+.sheet.panel .pgroup>*+*:not(.lst):not(.seg):not(.sform){margin-top:8px}
+.sheet.panel .pgroup>.sform+*{margin-top:8px}
+.sheet.panel .pgroup .msg:empty{display:none}
+/* 文字の大きさ・配色：文字を横に並べ、選んでいるものだけ濃い灰色の地に白い文字 */
+.seg,.sheet.panel .seg{height:40px;align-items:center;gap:4px;border:0;border-top:1px solid var(--fg);border-bottom:1px solid var(--hair);border-radius:0;background:transparent;overflow:visible}
+.seg button,.sheet.panel .seg button{flex:none;height:28px;padding:0 10px;border-radius:4px;background:transparent;color:var(--fg2);font-weight:400}
+.seg button:first-child,.sheet.panel .seg button:first-child{margin-left:-10px}
+.seg button+button::before{display:none}
+.seg button:hover,.sheet.panel .seg button:hover{background:var(--sunken);color:var(--fg)}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--sel);color:var(--selfg);font-weight:700}
+/* 以前の版 */
+.vlist{border:0;border-top:1px solid var(--fg);border-radius:0;background:transparent}
+.vlist .vrow{padding:8px 0;border-bottom:1px solid var(--hair)}
+.vlist>*+.vrow::before,.vlist>.vgo::before{display:none}
+.vlist .vrow.on{background:var(--sel);color:var(--selfg);box-shadow:-8px 0 0 var(--sel),8px 0 0 var(--sel)}
+.vlist .vrow.on .vt{color:var(--selfg)}
+.vlist .vrow.on .vm{color:var(--selmut)}
+.vlist .vopen{padding:10px 0;background:transparent}
+.vlist .vopen .vprev{background:transparent;border-left:2px solid var(--hair);border-radius:0;padding:0 0 0 12px}
+.vlist>.li.vgo{padding:0;border-bottom:1px solid var(--hair)}
+.vlist>.li.vgo:hover{box-shadow:-8px 0 0 var(--sunken),8px 0 0 var(--sunken)}
+/* アーカイブした項目 */
+.alist{border:0;border-top:1px solid var(--fg);border-radius:0;background:transparent}
+.alist .arow{padding:6px 0;border-bottom:1px solid var(--hair)}
+.alist .arow+.arow::before{display:none}
+.arow .aback{margin-right:-8px}
+/* カテゴリの編集・メモを移す */
+.clist,.pick.plist{margin-top:0;border:0;border-top:1px solid var(--fg);border-radius:0;background:transparent;overflow:visible}
+.clist .crow,.newcat.addrow,.pick.plist>button{border-bottom:1px solid var(--hair)}
+.clist .crow+.crow::before,.clist>div:not(:empty)+.newcat::before,.pick.plist>button+button::before,.pick.plist>button+.newcat::before{display:none}
+.clist .crow,.newcat.addrow{padding-left:0}
+.pick.plist>button{padding-left:42px}
+.pick.plist>button:hover{box-shadow:-8px 0 0 var(--sunken),8px 0 0 var(--sunken)}
+.clist>div>p{padding-left:0}
+/* 右クリックのメニュー */
+.ctx{padding:4px 0}
+.ctx button{padding:0 14px}
+.ctx button+button::before{display:none}
+.ctx .cgap{height:1px;margin:4px 0;background:var(--hair)}
 </style>
 </head>
 <body>
@@ -806,7 +914,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.53';
+var VERSION='1.54';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1377,7 +1485,6 @@ function openVersions(id){
 function drawVersions(m, list, sel){
   openSheet(function(s){
     s.append(el('h2',null,'以前の版'));
-    s.append(el('p',null,'「'+short(m.title||'無題のメモ')+'」の以前の版です。版はこの端末の中だけに残ります。メモを開いたとき・別の端末の変更を受け取る前・書いている途中（30分ごと）などに、自動で残します。'));
     if(!list){ s.append(el('p',null,'以前の版を読み込めませんでした。')); closeRow(s); return; }
     if(!list.length){ s.append(el('p',null,'まだ以前の版はありません。')); closeRow(s); return; }
     var box=el('div','vlist');
@@ -1414,7 +1521,6 @@ function openDeleted(){
     var list=Object.keys(last).map(function(k){ return last[k]; }).sort(function(a, b){ return b.at-a.at; });
     openSheet(function(s){
       s.append(el('h2',null,'削除したメモを戻す'));
-      s.append(el('p',null,'削除してから30日間は、この端末に残っている最後の版から作り直せます。'));
       if(!list.length) s.append(el('p',null,'戻せるメモはありません。'));
       var dbox=lst(); if(list.length) s.append(dbox);
       list.forEach(function(x){
@@ -1468,7 +1574,6 @@ function syncSection(s){
       var er2=el('p','small syer'); var t2=(Store.ready && lastError) ? errorText(lastError) : ''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
       return;
     }
-    box.append(el('p','small','ログインすると、ほかの端末と同期します。'));
     var f=el('div','sform');
     var mail=document.createElement('input'); mail.type='email'; mail.id='si-mail'; mail.autocomplete='username'; mail.placeholder='メールアドレス'; mail.setAttribute('aria-label','メールアドレス'); mail.value=mv; mail.autocapitalize='off'; mail.spellcheck=false;
     var pass=document.createElement('input'); pass.type='password'; pass.id='si-pass'; pass.autocomplete='current-password'; pass.placeholder='パスワード'; pass.setAttribute('aria-label','パスワード');
@@ -2339,7 +2444,6 @@ function openMovePicker(id){
   var m=S.memos.get(id); if(!m) return;
   openSheet(function(s){
     s.append(el('h2',null,'「'+short(m.title||m.body||'無題のメモ')+'」を移す'));
-    s.append(el('p',null,'移す先のカテゴリを選んでください。'));
     var pk=el('div','pick'), mc=memoCat(m);
     function go(cid){ closeSheet(); m.cat=cid; m.order=minOrder()-1; touch(m); if(m.id===S.cur) snapNow(); render(); toast('「'+catName(cid)+'」へ移しました'); }
     S.cats.forEach(function(c){ if(c.id===mc) return; var b=el('button',null,c.name||'無題のカテゴリ'); b.type='button'; b.append(el('span','n',String(countIn(c.id)))); b.addEventListener('click', function(){ go(c.id); }); pk.append(b); });
@@ -2361,7 +2465,6 @@ $('chip2').addEventListener('click', function(){ if(S.cur) openMovePicker(S.cur)
 function openCatEditor(focusNew, back){
   openSheet(function(s){
     s.append(el('h2',null,'カテゴリの編集'));
-    s.append(el('p',null,'名前はその場で書き換えられます。左のつまみをドラッグすると、並びを変えられます。'));
     var list=el('div'), cframe=el('div','clist'); cframe.append(list); s.append(cframe);
     function draw(){
       list.textContent='';
@@ -2440,7 +2543,6 @@ function openArchItems(){
   if(!list.length){ if(!ov.hidden) closeSheet(); return; }
   openSheet(function(s){
     s.append(el('h2',null,'アーカイブした項目（'+list.length+'件）'));
-    s.append(el('p',null,'「戻す」を押すと、その項目をメモに戻します。子の項目も一緒に戻ります。'));
     var box=el('div','alist');
     list.forEach(function(a){
       var name=a.node.t.trim()||'無題', row=el('div','arow'), tx=el('span','atx');
@@ -2524,7 +2626,6 @@ function openSettings(){
     g.append(segOf([['l','大'],['m','中'],['s','小']], pref('size')||'m', function(v){ pref('size', v); applySize(); }));
     g=group('配色');
     g.append(segOf([['auto','端末の設定に合わせる'],['light','ライト'],['dark','ダーク']], pref('theme')||'auto', function(v){ pref('theme', v); applyTheme(); }));
-    g.append(el('p','small','文字の大きさと配色は、この端末に記憶されます。'));
     g=group('バックアップ');
     var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
     g.append(lst(li('すべてをバックアップ', 'Tebikae-backup-日付.json', false, function(){ exportBackup(msg); }, 'wrap'),
