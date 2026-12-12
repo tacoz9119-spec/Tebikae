@@ -38,7 +38,7 @@
   --line:#343C3E; --line2:#3E4749; --sep:#2C3335; --mark:#8DB4E2; --caret:#6EA8FE; --danger:#F2B8B5; --on:#131718;
   --overlay:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.5); color-scheme:dark;
 }
-:root.sz-l{--dfs:2px} :root.sz-s{--dfs:-1px}
+
 @media (min-width:760px) and (pointer:fine){:root{--fs:15px; --rh:32px; --bw:22px; --ts:21px; --rowh:36px; --rowf:14px}}
 @media (min-width:760px) and (pointer:coarse){:root{--fs:17px; --rh:42px; --ts:24px; --rowh:44px; --rowf:15px}}
 
@@ -953,7 +953,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.58';
+var VERSION='1.59';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1238,7 +1238,7 @@ async function loadLocal(){
   var mt=d.meta||{};
   M.memos=mt.memos||{}; M.cats=mt.cats||{ base:0, dirty:false }; M.deleted=mt.deleted||{}; M.uid=mt.uid||null;
 }
-/* 配色・文字の大きさ・開いていたカテゴリは、この端末だけに覚える */
+/* 配色・開いていたカテゴリは、この端末だけに覚える */
 function pref(k, v){ try{ if(v===undefined) return localStorage.getItem('tebikae-'+k); localStorage.setItem('tebikae-'+k, v); }catch(e){ return null; } }
 function cleanCats(a){ return (Array.isArray(a)?a:[]).filter(function(c){ return c && typeof c.id==='string'; }).map(function(c){ return { id:c.id, name:String(c.name||'') }; }); }
 
@@ -2669,8 +2669,6 @@ function openSettings(){
     var hd=el('div','phead'); hd.append(el('h2',null,'設定')); s.append(hd); closeX(s);
     var g=group('カテゴリ');
     g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); })));
-    g=group('文字の大きさ');
-    g.append(segOf([['l','大'],['m','中'],['s','小']], pref('size')||'m', function(v){ pref('size', v); applySize(); }));
     g=group('配色');
     g.append(segOf([['auto','端末の設定に合わせる'],['light','ライト'],['dark','ダーク']], pref('theme')||'auto', function(v){ pref('theme', v); applyTheme(); }));
     g=group('バックアップ');
@@ -2697,7 +2695,8 @@ function applyTheme(){
   if(meta) meta.setAttribute('content', dark ? '#131718' : '#F5F6F6');
 }
 if(darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme);
-function applySize(){ var z=pref('size'), r=document.documentElement; r.classList.toggle('sz-l', z==='l'); r.classList.toggle('sz-s', z==='s'); setTimeout(function(){ sizeAll(); placeTools(); }, 30); }
+/* 文字の大きさの設定は 1.59 でなくした。以前に選んでいた値は消す */
+function applySize(){ try{ localStorage.removeItem('tebikae-size'); }catch(e){} var r=document.documentElement; r.classList.remove('sz-l','sz-s'); }
 function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function exportBackup(msg){
   var d=new Date(), payload={ app:'Tebikae', version:VERSION, kind:'all', exportedAt:d.toISOString(), categories:S.cats, memos:sortedMemos().map(function(m){ var x=serialize(m); x.id=m.id; return x; }) };
