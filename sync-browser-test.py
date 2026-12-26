@@ -13,7 +13,7 @@ src=(ROOT/'index.html').read_text()
 i=src.index('var BAK=BackupV1');pos=src.rfind('})();',src.rfind('<script',0,i),src.index('</script>',i))
 assert pos>i
 hook=r"""
-var fixtureCloud={},fixtureTick=0,fixtureCalls=[],fixtureRace=null,fixtureLost=false,fixtureAuthChange=false,fixtureListener=null,fixturePause=null;
+var fixtureCloud={},fixtureTick=0,fixtureCalls=[],fixtureRace=null,fixtureLost=false,fixtureAuthChange=false,fixtureListener=null,fixturePause=null,listenCount=0;
 const fixtureURL='https://firestore.googleapis.com/v1/projects/fixture/databases/(default)/documents/users/fixture-user/tebikae/';
 const fcClone=x=>JSON.parse(JSON.stringify(x));
 const fcResponse=(x,status=200)=>new Response(JSON.stringify(x),{status});
@@ -25,7 +25,7 @@ function fcStart(rows){
   fixtureCloud=rows?fcClone(rows):{};fixtureTick=Object.keys(fixtureCloud).length+100;fixtureCalls=[];lastError=null;syncErrors={};
   // Avoid nondeterministic automatic cloud jobs; actual run() is invoked below.
   queue=function(key,fn){jobs[key]=fn;paintStatus()};
-  Store.db={collection:p=>({onSnapshot:(next,err)=>{if(p!==Store.base)throw Error('wrong collection');fixtureListener=next;return ()=>{fixtureListener=null}}})};
+  Store.db={collection:p=>({onSnapshot:(next,err)=>{if(p!==Store.base)throw Error('wrong collection');fixtureListener=next;listenCount++;return ()=>{fixtureListener=null}}})};
   window.fetch=async function(url,opt){
     if(!url.startsWith(fixtureURL)||opt.headers.Authorization!=='Bearer fixture-token')throw Error('non-fixture network attempt');
     var u=new URL(url),id=decodeURIComponent(u.pathname.split('/').pop()),method=opt.method,r=fixtureCloud[id];
@@ -43,7 +43,9 @@ function fcStart(rows){
 window.T={
  ready:()=>IDB.db&&S.mode==='ready'&&Store.authKnown,
  start:fcStart,
- status:()=>statusInfo().text, state:()=>JSON.parse(stateStr()),durable:async()=>JSON.parse(await IDB.get('state')),cloud:()=>fcClone(fixtureCloud),calls:()=>fcClone(fixtureCalls),
+ status:()=>statusInfo().text,last:()=>lastSyncConfirmed(),unsent:()=>pendingSyncCount(),listenCount:()=>listenCount,
+ manual:()=>syncNow(),openSettings:()=>openSettings(),closeSettings:()=>closeSheet(),reloadStamp:()=>{lastSyncRecord=null;return lastSyncConfirmed()},
+ offline:state=>Object.defineProperty(navigator,"onLine",{configurable:true,value:!state}),state:()=>JSON.parse(stateStr()),durable:async()=>JSON.parse(await IDB.get('state')),cloud:()=>fcClone(fixtureCloud),calls:()=>fcClone(fixtureCalls),
  seed:async(id,body)=>{var m=newMemo('fixture','');m.id=id;m.body=body;S.memos.set(id,m);markDirty(id);await ensureLocal();},
  edit:(id,body)=>{var m=S.memos.get(id);m.body=body;touch(m);},
  save:ensureLocal,
@@ -85,14 +87,33 @@ with sync_playwright() as p:
     assert state()['meta']['memos']['memo']['dirty'] is False
     assert ev('T.calls()')[-1]['condition']=='?currentDocument.exists=false'
     assert ev('T.durable()')['meta']['memos']['memo']['fp']
+
+    # Timestamp is the full confirmation, not the legacy per-record timestamp.
+    stamp=ev('T.last()');assert stamp>0 and ev('T.reloadStamp()')==stamp
+    ev('T.openSettings()')
+    assert page.locator('#sync-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#sync-last').inner_text())
+    assert page.locator('#sync-pending').inner_text().startswith('0件') and page.locator('#sync-receive').inner_text()=='0件'
+    n=ev('T.listenCount()');posts=sum(x['method']=='PATCH' for x in ev('T.calls()'))
+    page.locator('#sync-now').click();page.wait_for_function(f'T.listenCount()>{n}')
+    assert ev('T.status()')=='最新の版を確認中…' and ev('T.last()')==stamp
+    ev('T.manual()');assert ev('T.listenCount()')==n+1
+    ev('T.emit(true,false)');assert ev('T.last()')==stamp
+    ev('T.emit(false,true)');assert ev('T.last()')==stamp
+    ev('T.emit(false,false)');assert ev('T.status()')=='同期済み' and ev('T.last()')>stamp
+    assert sum(x['method']=='PATCH' for x in ev('T.calls()'))==posts
+    stamp=ev('T.last()')
+    ev('T.offline(true)');ev('T.manual()');assert ev('T.listenCount()')==n+1 and ev('T.last()')==stamp;ev('T.offline(false)')
+    ev('T.closeSettings()')
+
     # While a real IndexedDB write is pending, do not report saved.
     ev("T.edit('memo','saving')");ev('T.pause()')
     assert '保存中' in ev('T.status()'),ev('T.status()')
+    assert ev('T.last()')==stamp and ev('T.unsent()')==1
     ev("T.edit('memo','later')");ev('T.release()')
     assert ev('T.save()')
     assert ev('T.durable()')['memos'][0]['body']=='later'
     ev("T.run('memo')")
-    assert cloud()['memo']['doc']['body']=='later'
+    assert cloud()['memo']['doc']['body']=='later' and ev('T.last()')>stamp and ev('T.unsent()')==0
     # Same revision and ID, but different server content between GET and PATCH.
     ev("T.edit('memo','local edit')");ev('T.save()')
     x=cloud()['memo']['doc'];x['body']='remote edit';x['syncOp']='external'
@@ -143,6 +164,7 @@ with sync_playwright() as p:
     assert logged_out['inert'] and logged_out['login'] and '元のアカウントでログインしてください' in logged_out['message'],logged_out
     mismatch=ev('T.ownerMismatch()')
     assert mismatch==logged_out,mismatch
+    assert ev('T.last()')==0;ev('T.manual()');assert ev('T.last()')==0
     assert not errors,errors
     print('PASS: real IndexedDB, durable pending operation/restart, conflict copy, categories, account generation, cached snapshots and lock',flush=True)
     c.close();browser.close()
