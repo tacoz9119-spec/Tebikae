@@ -57,6 +57,9 @@ window.T={
  chooseLocal:async()=>{await resolveCategoryConflict(true);},
  subscribe:()=>{Store.ready=false;subscribe()},
  emit:async(cache,pending)=>{var docs=Object.entries(fixtureCloud).map(([id,r])=>({id,pending:false,data:()=>fcClone(r.doc)}));fixtureListener({fromCache:cache,pending:pending,docs,docChanges:()=>docs.map(d=>({type:'modified',doc:d}))});await remoteTail;},
+ ownerView:()=>({locked:ownerLocked(),main:getComputedStyle($('main')).display,inert:$('main').inert,notice:!$('ownerLock').hidden,message:$('ownerMessage').textContent,login:!$('ownerLogin').hidden&&getComputedStyle($('ownerLogin')).display!=='none'}),
+ authChecking:()=>{Store.authKnown=false;Store.user=null;updateOwnerLock();return T.ownerView()},
+ ownerMismatch:()=>{Store.authKnown=true;Store.user={uid:'other-fixture'};updateOwnerLock();return T.ownerView()},
  lock:()=>{Store.onUser(null);return {locked:ownerLocked(),main:getComputedStyle($('main')).display,notice:!$('ownerLock').hidden}},
 };
 """
@@ -127,7 +130,19 @@ with sync_playwright() as p:
     ev("x=>T.remote('memo',x)",x);ev('T.emit(true,false)');assert memo('memo')['body']=='remote edit'
     ev('T.emit(false,true)');assert memo('memo')['body']=='remote edit'
     ev('T.emit(false,false)');assert memo('memo')['body']=='remote snapshot'
+    # The real lock UI distinguishes pending authentication from missing/wrong accounts.
+    rows=cloud()
+    checking=ev('T.authChecking()')
+    assert checking['locked'] and checking['main']=='none' and checking['inert'] and checking['notice'],checking
+    assert checking['message']=='読み込み中…' and not checking['login'],checking
+    assert ev('x=>T.start(x)',rows)
+    signed_in=ev('T.ownerView()')
+    assert not signed_in['locked'] and signed_in['main']!='none' and not signed_in['inert'] and not signed_in['notice'] and not signed_in['login'],signed_in
     lock=ev('T.lock()');assert lock['locked'] and lock['main']=='none' and lock['notice'],lock
+    logged_out=ev('T.ownerView()')
+    assert logged_out['inert'] and logged_out['login'] and '元のアカウントでログインしてください' in logged_out['message'],logged_out
+    mismatch=ev('T.ownerMismatch()')
+    assert mismatch==logged_out,mismatch
     assert not errors,errors
     print('PASS: real IndexedDB, durable pending operation/restart, conflict copy, categories, account generation, cached snapshots and lock',flush=True)
     c.close();browser.close()
