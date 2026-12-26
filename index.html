@@ -1141,7 +1141,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.62.1';
+var VERSION='1.63.0';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1331,7 +1331,7 @@ var Store={
     if(protectionBusy || BAK.runLocked.busy){ setTimeout(function(){ Store.onUser(u); }, 200); return; }
     this.authKnown=true;
     if(u && this.user && u.uid===this.user.uid) return;
-    this.generation++;this.suspending=false;subscriptionGen++;S.held.clear();
+    this.generation++;this.suspending=false;subscriptionGen++;remotePending=0;S.held.clear();
     if(this.unsub){ try{ this.unsub(); }catch(e){} this.unsub=null; }
     Object.keys(timers).forEach(function(k){ cancelJob(k); });
     lastError=null;syncErrors={};
@@ -1497,19 +1497,19 @@ function cleanCats(a){ return (Array.isArray(a)?a:[]).filter(function(c){ return
 
 /* ---------- 送る順番 ---------- */
 
-var timers={}, jobs={}, inflight=0, lastError=null, syncErrors={}, remoteWorking=0;
+var timers={}, jobs={}, inflight=0, lastError=null, syncErrors={}, remoteWorking=0, remotePending=0;
 function queue(key,fn,delay){
   if(timers[key])clearTimeout(timers[key]);jobs[key]=fn;
   timers[key]=setTimeout(function(){run(key)},delay==null?PUSH_DELAY:delay);paintStatus();
 }
 var runningKeys=new Set();
 async function run(key){
-  if(protectionBusy||BAK.runLocked.busy||inflight||remoteWorking||Store.suspending){
+  if(protectionBusy||BAK.runLocked.busy||inflight||remoteWorking||remotePending||Store.suspending){
     if(jobs[key])queue(key,jobs[key],500);return;
   }
   var fn=jobs[key];cancelJob(key);if(!fn)return;
   if(Store.mode!=='db'||!Store.ready||offline())return;
-  var session=cloudSession();
+  var session=cloudSession(),confirmed=false;
   runningKeys.add(key);inflight++;paintStatus();
   try{
     await persistTail;assertSession(session);
@@ -1519,9 +1519,9 @@ async function run(key){
     }
     assertSession(session);
     if(!savedHere()){localSoon();if(jobs[key]===undefined)queue(key,fn,1000);return;}
-    await fn();if(sessionValid(session)){delete syncErrors[key];}
+    confirmed=await fn()===true;if(sessionValid(session)){delete syncErrors[key];}
   }catch(e){if(sessionValid(session)){syncErrors[key]=e||{};retrySoon();}}
-  finally{runningKeys.delete(key);inflight--;paintStatus();}
+  finally{runningKeys.delete(key);inflight--;if(confirmed)confirmSync(session);paintStatus();}
 }
 var retryTimer=null;
 function retrySoon(){if(retryTimer)return;retryTimer=setTimeout(async function(){retryTimer=null;if(localError&&!await ensureLocal()){retrySoon();return;}syncDirty()},RETRY_DELAY)}
@@ -1640,19 +1640,19 @@ async function pushRecord(id){
   // This payload corresponds to a committed local state before the first await.
   var frozen=currentDoc(id),seq=x.seq||0;
   var r=await readCloud(s,id);assertSession(s);
-  if(await matchesOperation(x,r)){await acknowledge(id,x,r,x.pending,s);return;}
+  if(await matchesOperation(x,r)){await acknowledge(id,x,r,x.pending,s);return true;}
   if(r&&sameDoc(id,currentDoc(id),r.doc)){
-    await acknowledge(id,x,r,null,s);return;
+    await acknowledge(id,x,r,null,s);return true;
   }
   if(!matchesBase(x,r)){
     // Legacy dirty data with no confirmed fingerprint is deliberately preserved
     // as a conflict, not written based only on a timestamp.
     if(id==='_meta')await applyRemoteCats(r&&r.doc,true,s,r);
     else await applyRemoteMemo(id,r&&r.doc,true,s,r);
-    renderKeep();return;
+    renderKeep();return true;
   }
   if(id!=='_meta')S.held.delete(id);
-  if(!x.dirty&&!x.pending)return;
+  if(!x.dirty&&!x.pending)return true;
   var op=x.pending;
   if(!op){
     var payload={...frozen,rev:nextRev(r?+r.doc.rev||0:0),dev:DEV,syncOp:BAK.random()};
@@ -1664,14 +1664,14 @@ async function pushRecord(id){
   var result=await writeCloud(s,id,r,op.doc);assertSession(s);
   if(result===false){
     var fresh=await readCloud(s,id);assertSession(s);
-    if(await matchesOperation(x,fresh)){await acknowledge(id,x,fresh,op,s);return;}
+    if(await matchesOperation(x,fresh)){await acknowledge(id,x,fresh,op,s);return true;}
     if(matchesBase(x,fresh))throw Object.assign(Error('条件付き同期を再試行します。'),{code:'unavailable'});
     if(id==='_meta')await applyRemoteCats(fresh&&fresh.doc,true,s,fresh);
     else await applyRemoteMemo(id,fresh&&fresh.doc,true,s,fresh);
-    renderKeep();return;
+    renderKeep();return true;
   }
   if(!result||result.fp!==await fingerprint(op.doc))throw Error('同期結果を確認できません。');
-  await acknowledge(id,x,result,op,s);
+  await acknowledge(id,x,result,op,s);return true;
 }
 async function pushMemo(id){return pushRecord(id)}
 async function pushCats(){return pushRecord('_meta')}
@@ -1708,6 +1708,7 @@ async function pushDelete(id){
     toast('別の端末の変更または不明な同期状態があるため、同期先は削除しません。削除した版はゴミ箱に残ります。',null,null,9000);
     await reconnectRemote();
   }
+  return true;
 }
 
 async function reconnectRemote(){
@@ -1851,7 +1852,7 @@ async function handleRemote(type,d,s){
 }
 var remoteTail=Promise.resolve(),subscriptionGen=0;
 function subscribe(){
-  var s=cloudSession(),gen=++subscriptionGen;
+  var s=cloudSession(),gen=++subscriptionGen;remotePending=0;Store.ready=false;paintStatus();
   function valid(){return sessionValid(s)&&gen===subscriptionGen}
   function recover(e){
     if(!valid())return;
@@ -1859,9 +1860,11 @@ function subscribe(){
     setTimeout(function(){if(valid())reconnectRemote()},RETRY_DELAY);
   }
   Store.unsub=Store.db.collection(s.base).onSnapshot(function(snap){
-    remoteTail=remoteTail.then(async function(){
+    if(!valid())return Promise.resolve();
+    remotePending++;paintStatus();var confirmed=false;
+    remoteTail=remoteTail.catch(()=>{}).then(async function(){
       while(protectionBusy||BAK.runLocked.busy||inflight){if(!valid())return;await sleep(100)}
-      if(!valid()||snap.fromCache||snap.pending||snap.docs.some(function(d){return d.pending}))return;
+      if(!valid())return;if(snap.fromCache||snap.pending||snap.docs.some(function(d){return d.pending})){Store.ready=false;return;}
       remoteWorking++;paintStatus();
       try{
         var first=!Store.ready,changed=false;
@@ -1881,11 +1884,12 @@ function subscribe(){
         }
         if(!valid())return;
         M.lastConfirmed=Date.now();await persistForSync();if(!valid())return;
-        Store.ready=true;lastError=null;
+        Store.ready=true;lastError=null;confirmed=true;
         if(changed||first)renderKeep();if(first)syncDirty();
       }catch(e){recover(e)}
       finally{remoteWorking--;paintStatus();}
-    }).catch(recover);
+    }).catch(recover).finally(()=>{if(valid()){remotePending--;if(confirmed)confirmSync(s);paintStatus()}});
+    return remoteTail;
   },recover);
 }
 
@@ -1895,8 +1899,30 @@ function renderKeep(){
   if(editingCur()){ renderSide(); renderTabs(); renderList(); return; }
   render();
 }
-function anyDirty(){
-  return Object.keys(M.memos).some(function(k){ return (M.memos[k].dirty||M.memos[k].pending) && S.memos.has(k); }) || !!(M.cats.dirty||M.cats.pending||M.cats.conflict) || Object.keys(M.deleted).length>0;
+const SYNC_STAMP_KEY='sync-confirmed-v1-Tebikae';
+let lastSyncRecord=null,manualSyncBusy=false,manualRequest=null;
+function currentSyncIdentity(){return Store.authKnown&&Store.user&&M.uid===Store.user.uid&&Store.projectId?{uid:Store.user.uid,project:Store.projectId}:null}
+function sameSyncIdentity(a,b){return !!a&&!!b&&a.uid===b.uid&&a.project===b.project}
+function lastSyncConfirmed(){
+ const who=currentSyncIdentity();if(!who)return 0;
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(SYNC_STAMP_KEY)||'null')}catch(e){}
+ return Math.max(...[saved,lastSyncRecord].map(x=>sameSyncIdentity(x,who)&&Number.isSafeInteger(x.at)&&x.at>0?x.at:0));
+}
+function syncLastText(){const at=lastSyncConfirmed();if(!at)return 'まだ確認されていません';const d=new Date(at),pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function syncPendingText(){return currentSyncIdentity()?pendingSyncCount()+'件（削除を含む）':'—'}
+function recordSync(){
+ lastSyncRecord={...currentSyncIdentity(),at:Date.now()};
+ try{localStorage.setItem(SYNC_STAMP_KEY,JSON.stringify(lastSyncRecord))}catch(e){}
+}
+function pendingSyncCount(){
+ const ids=new Set(Object.keys(M.deleted));for(const id of Object.keys(M.memos))if(S.memos.has(id)&&(M.memos[id].dirty||M.memos[id].pending))ids.add(id);
+ return ids.size+(M.cats.dirty||M.cats.pending||M.cats.conflict?1:0);
+}
+function anyDirty(){return pendingSyncCount()>0}
+function syncReceiveText(){return currentSyncIdentity()?(lastError?'1件（受信・接続エラー）':'0件'):'—'}
+function confirmSync(s){
+ if(!sessionValid(s)||!currentSyncIdentity()||offline()||Store.mode!=='db'||!Store.ready||lastError||activeSyncError()||localError||editPending||savingCount||localTimer||!savedHere()||inflight||remoteWorking||remotePending||anyDirty()||S.held.size||protectionBusy)return;
+ recordSync();
 }
 function syncDirty(){
   if(Store.mode!=='db' || !Store.ready || Store.suspending || offline()) return;
@@ -1929,7 +1955,7 @@ function statusInfo(){
   if(offline()) return { text:waiting ? '端末に保存済み・同期待ち（オフライン）' : '端末に保存済み（オフライン）', err:false, st:'off' };
   if(!Store.ready) return lastError ? { text:'同期に失敗（再試行します）', err:true, st:'err' } : { text:'最新の版を確認中…', err:false, st:'busy' };
   if(lastError||activeSyncError()) return { text:'同期に失敗（再試行します）', err:true, st:'err' };
-  if(inflight>0||remoteWorking>0) return { text:'同期中…', err:false, st:'busy' };
+  if(inflight>0||remoteWorking>0||remotePending>0) return { text:'同期中…', err:false, st:'busy' };
   if(M.cats.conflict||S.held.size)return {text:'競合の確認待ち',err:false,st:'busy'};
   if(waiting) return { text:'端末に保存済み・同期待ち', err:false, st:'busy' };
   return { text:'同期済み', err:false, st:'done' };
@@ -1942,9 +1968,18 @@ function errorText(e){
   return '同期できませんでした（この端末には保存済み）。少しあとで、もう一度送ります。';
 }
 var lastErrToast=0, wasErr=false;
-function syncDetail(){
-  var n=Object.keys(M.memos).filter(function(id){return M.memos[id].dirty&&S.memos.has(id)}).length+Object.keys(M.deleted).length;
-  return '未同期メモ・削除：'+n+'件'+(M.cats.dirty?'、カテゴリあり':'')+'／最終確認：'+(M.lastConfirmed?new Date(M.lastConfirmed).toLocaleString('ja-JP'):'未確認')+'。履歴・ゴミ箱は端末のみ。';
+function syncDetailRows(){
+ var wrap=el('div','syncdetail');
+ for(const [label,id] of [['最終同期確認（この端末）','sync-last'],['送信未確認','sync-pending'],['受信エラー','sync-receive']]){
+  const row=el('div','li wrap who'),v=el('span','r');v.id=id;row.append(el('span','lt',label),v);wrap.append(row);
+ }
+ return wrap;
+}
+function paintSyncDetails(box){
+ for(const [id,value] of [['sync-last',syncLastText],['sync-pending',syncPendingText],['sync-receive',syncReceiveText]]){
+  const el=box.querySelector('#'+id);if(el)el.textContent=value();
+ }
+ const b=box.querySelector('#sync-now');if(b)b.disabled=manualSyncBusy||syncBusy;
 }
 function paintStatus(){
   var i=statusInfo(), s=$('status');
@@ -2271,7 +2306,7 @@ function syncSection(s){
     if(statusOnly && st===shape && stEl){
       if(!(syncBusy && st==='out')) stEl.textContent=(st==='in' ? '' : '今の状態：')+statusInfo().text;
       var er=box.querySelector('.syer');if(er){var e=lastError||activeSyncError(),t=e?errorText(e):'';er.textContent=t;er.hidden=!t;}
-      var detail=box.querySelector('.syncdetail');if(detail)detail.textContent=syncDetail();
+      paintSyncDetails(box);
       if(st==='in'&&!!M.cats.conflict!==!!box.querySelector('.catconflict')){syncDraw(false);}
       return;
     }
@@ -2282,8 +2317,9 @@ function syncSection(s){
     if(st==='in'){
       var who=el('div','li wrap who'); who.append(el('span','lt', Store.user.email||'')); who.append(el('span','r syst', statusInfo().text));
       var out=li('ログアウト', null, false, signOutNow, 'dan'); out.disabled=syncBusy;
-      box.append(lst(who,li('今すぐ同期',null,false,syncNow),out));
-      var detail=el('p','small syncdetail');detail.textContent=syncDetail();box.append(detail);
+      var now=li('今すぐ同期',null,false,syncNow);now.id='sync-now';
+      var rows=syncDetailRows();box.append(lst(who,...rows.children,now,out));paintSyncDetails(box);
+      box.append(el('p','small','メモとカテゴリが同期されます。履歴・ゴミ箱はこの端末のみです。'));
       if(M.cats.conflict){var cc=lst(li('カテゴリの競合を確認',null,true,showCategoryConflict));cc.classList.add('catconflict');box.append(cc);}
       var er2=el('p','small syer'); var e2=lastError||activeSyncError(),t2=e2?errorText(e2):''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
       return;
@@ -2322,10 +2358,18 @@ async function signOutNow(){
   finally{syncBusy=false;Store.suspending=false;if(syncDraw)syncDraw();syncDirty();}
 }
 async function syncNow(){
-  if(!await ensureLocal()){toast('端末保存が完了していません。同期を開始できません。');return;}
-  if(Store.mode!=='db'||offline()){toast('端末に保存しました。現在クラウド同期はできません。');return;}
-  if(!Store.ready){reconnectRemote();toast('最新の版を確認しています。状態表示をご確認ください。');return;}
-  syncDirty();toast(anyDirty()||S.held.size?'同期待ち・処理中です。状態表示をご確認ください。':'同期対象に未確認の変更はありません。');
+ if(ownerLocked()||Store.mode!=='db'||!currentSyncIdentity()){toast('ログインしてから同期してください。');return}
+ if(offline()){toast('オフラインのため同期できません。');return}
+ if(manualRequest&&sameSyncIdentity(manualRequest,currentSyncIdentity())&&!Store.ready&&!lastError&&Date.now()-manualRequest.at<3000){toast('最新の版を確認中です。');return}
+ if(manualSyncBusy||syncBusy||inflight||remoteWorking||remotePending||protectionBusy||BAK.runLocked.busy||Store.suspending){toast('同期・保存処理中です。状態をご確認ください。');return}
+ var s=cloudSession();manualSyncBusy=true;paintStatus();
+ try{
+  if(!await ensureLocal()){toast('端末に保存できません。緊急退避をご利用ください。');return}
+  if(!sessionValid(s)||offline())return;
+  if(inflight||remoteWorking||remotePending||protectionBusy||BAK.runLocked.busy){toast('同期・保存処理中です。状態をご確認ください。');return}
+  manualRequest={...currentSyncIdentity(),at:Date.now()};await reconnectRemote();toast('最新の版を確認しています。同期状態をご確認ください。');
+ }catch(e){toast('同期を開始できませんでした。同期状態をご確認ください。')}
+ finally{manualSyncBusy=false;paintStatus()}
 }
 async function rescueLocal(){
   if(ownerLocked())return;
