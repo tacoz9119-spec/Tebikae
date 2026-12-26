@@ -1455,7 +1455,7 @@ async function commitProtected(snap,before,publish){
   await persistSnapshot(str);
   publish(); // update only after IndexedDB transaction completed
 }
-function protectionError(e){toast('操作できませんでした。元のデータは残しています：'+(e&&e.message||'端末保存エラー'))}
+function protectionError(e){toast('操作を完了できませんでした：'+(e&&e.message||'端末保存エラー'))}
 
 var LOCAL_DELAY=400, PUSH_DELAY=5400, RETRY_DELAY=20000;
 function localSoon(){ clearTimeout(localTimer); localTimer=setTimeout(function(){ persistLocalNow(); paintStatus(); }, LOCAL_DELAY); }
@@ -1492,7 +1492,13 @@ async function run(key){
   clearTimeout(timers[key]); delete timers[key]; delete jobs[key];
   if(!fn) return;
   runningKeys.add(key);inflight++; paintStatus();
-  try{ await fn(); lastError=null; }
+  try{
+    await persistTail;
+    if(!IDB.db)throw new Error('端末保存領域を開けません。');
+    // Never send an edit or deletion that has not been durably committed by this tab.
+    if(localError||stateStr()!==persistedState){localSoon();queue(key,fn,1000);return;}
+    await fn(); lastError=null;
+  }
   catch(e){ lastError=e||{}; retrySoon(); }
   finally{ runningKeys.delete(key);inflight--; paintStatus(); }
 }
@@ -1520,12 +1526,7 @@ function saveMeta(){
   M.cats.dirty=true; editPending=true; localSoon();
   if(Store.mode==='db') queue('cats', pushCats); else paintStatus();
 }
-function removeMemoDoc(id){
-  cancelJob('m:'+id);
-  var x=M.memos[id]; delete M.memos[id];
-  if((x && x.base>0) || Store.user){ M.deleted[id]=true; if(Store.mode==='db') queue('del:'+id, function(){ return pushDelete(id); }, 0); }
-  localSoon(); paintStatus();
-}
+
 async function pushMemo(id){
   if(Store.mode!=='db' || !Store.ready || offline()) return;
   if(S.held.has(id)) return;   /* 別の端末の版を受け取り待ちのメモは、書き終えてから比べる */
@@ -1546,7 +1547,7 @@ async function pushCats(){
 async function conditionalDelete(id,token,user,base){
   if(!user||!Store.projectId||base!=='users/'+user.uid+'/tebikae')throw new Error('同期アカウントを確認できません。');
   var url='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(Store.projectId)+'/databases/(default)/documents/'+base.split('/').concat(id).map(encodeURIComponent).join('/');
-  var auth=await user.getIdToken(),headers={Authorization:'Bearer '+auth},controller=new AbortController(),timer=setTimeout(function(){controller.abort()},20000);
+  var auth=await withTimeout(user.getIdToken()),headers={Authorization:'Bearer '+auth},controller=new AbortController(),timer=setTimeout(function(){controller.abort()},20000);
   try{
     var r=await fetch(url,{method:'GET',headers:headers,cache:'no-store',signal:controller.signal});
     if(r.status===404)return 'alreadyAbsent';
@@ -1703,6 +1704,7 @@ function statusInfo(){
   /* st：上部の帯の雲のアイコンの状態（done 同期済み／busy 接続中・同期中・同期待ち／off 同期なし・未ログイン・オフライン／err エラー） */
   var waiting=Store.mode==='db' && anyDirty();
   if(localError) return { text:'端末に保存できません', err:true, st:'err' };
+  if(protectionBusy)return {text:'データを保護中…',err:false,st:'busy'};
   if(S.mode==='loading') return { text:'読み込み中…', err:false, st:'busy' };
   if(editPending) return { text:'保存中…', err:false, st:'busy' };
   if(Store.mode==='pending') return { text:'端末に保存済み', err:false, st:'busy' };
@@ -1743,7 +1745,7 @@ function verOpen(){
   return new Promise(function(res, rej){
     var r; try{ r=indexedDB.open('tebikae-history', 2); }catch(e){ rej(e); return; }
     r.onupgradeneeded=function(){if(!r.result.objectStoreNames.contains('snaps')){var st=r.result.createObjectStore('snaps',{keyPath:'k',autoIncrement:true});st.createIndex('doc','doc')}};
-    r.onsuccess=function(){vdb=r.result;vdb.onversionchange=function(){vdb.close();vdb=null};res(vdb)};r.onerror=function(){rej(r.error)};r.onblocked=function(){rej(new Error('以前のアプリを開いたタブを閉じてください。'))};
+    r.onsuccess=function(){var db=r.result;vdb=db;db.onversionchange=function(){db.close();if(vdb===db)vdb=null};res(db)};r.onerror=function(){rej(r.error)};r.onblocked=function(){rej(new Error('以前のアプリを開いたタブを閉じてください。'))};
   });
 }
 function vtx(rw, fn){
@@ -1951,15 +1953,39 @@ async function cleanRetired(){
   });
 }
 
-var clockStart=Date.now(),monoStart=performance.now();
-function clockOkay(){return Math.abs(Date.now()-clockStart-(performance.now()-monoStart))<5*60000;}
+var clockStart=Date.now(),monoStart=performance.now(),CLOCK_KEY='tebikae-clock-v2';
+var clockState={seen:clockStart,suspect:false};
+function recordClock(suspect){
+  try{clockState={seen:suspect?clockState.seen:Date.now(),suspect:!!suspect};localStorage.setItem(CLOCK_KEY,JSON.stringify(clockState));}
+  catch(e){clockState.suspect=true;}
+}
+function initClock(){
+  try{var old=JSON.parse(localStorage.getItem(CLOCK_KEY)||'null'),now=Date.now();
+    if(old&&old.seen){clockState=old;recordClock(old.suspect||now<old.seen-5*60000||now-old.seen>7*864e5);}
+    else recordClock(false);
+  }catch(e){clockState.suspect=true;}
+}
+function clockOkay(){
+  try{
+    var shared=JSON.parse(localStorage.getItem(CLOCK_KEY)||'null');
+    return !!shared&&!shared.suspect&&!clockState.suspect&&Math.abs(Date.now()-clockStart-(performance.now()-monoStart))<5*60000;
+  }catch(e){return false;}
+}
+function confirmClock(){
+  if(!confirm('現在の端末時刻：'+new Date().toLocaleString()+'\n日付・時刻が正しいことを確認し、期限による整理を再開しますか？'))return;
+  recordClock(false);clockStart=Date.now();monoStart=performance.now();openDeleted();
+}
 function mayExpire(t){
   var now=Date.now();
   return trashOwned(t)&&Number.isFinite(t.deletedAt)&&t.deletedAt>0&&now>=trashExpiry(t)&&clockOkay()&&!M.deleted[t.doc]&&!S.memos.has(t.doc)&&(!t.cloud||(Store.user&&Store.ready&&!offline()&&!lastError));
 }
 async function verCleanup(){
   if(protectionBusy||BAK.runLocked.busy||inflight||!Store.authKnown)return;
-  try{for(var t of S.trash.slice())if(mayExpire(t))await purgeTrash(t.key,true);await cleanRetired()}catch(e){}
+  try{
+    if(clockOkay()){recordClock(false);for(var t of S.trash.slice())if(mayExpire(t))await purgeTrash(t.key,true);}
+    else recordClock(true);
+    await cleanRetired();
+  }catch(e){}
 }
 setInterval(verCleanup,60*60*1000);
 function openDeleted(showUnknown){
@@ -1969,6 +1995,7 @@ function openDeleted(showUnknown){
     var rows=S.trash.filter(trashOwned).sort(function(a,b){return b.deletedAt-a.deletedAt});
     openSheet(function(s){
       s.append(el('h2',null,'ゴミ箱'),el('p',null,'この端末に保存されています。削除から30日間保護します。固定版も完全削除の対象になります。'));
+      if(!clockOkay())s.append(el('p',null,'端末の時刻に不確実な変化があるため、期限による自動整理を一時停止しています。'),lst(li('端末の時刻を確認する',null,false,confirmClock)));
       if(!rows.length)s.append(el('p',null,'ゴミ箱は空です。'));
       rows.forEach(function(t){
         var days=Math.max(0,Math.ceil((trashExpiry(t)-Date.now())/864e5));
@@ -3138,20 +3165,26 @@ function backupCurrent(){return Array.from(S.memos.values()).map(function(m){var
 async function exportBackup(msg){
   msg.textContent='バックアップを準備中…';
   try{
-    const warnings=[],all=await BAK.allHistory(verOpen),hs=all&&all.filter(visibleVersion).map(function(x){var y={...x};delete y.owner;return y});
-    if(hs===null) warnings.push('端末履歴を取得できませんでした。');
-    if(all&&all.some(x=>visibleVersion(x)&&!x.owner))warnings.push('所有者情報のない旧履歴を含みます。端末内で管理してください。');
-    const data={app:'Tebikae',version:VERSION,kind:'all',categories:BAK.clone(S.cats),memos:backupCurrent(),trash:S.trash.filter(trashOwned).map(function(t){var y=BAK.clone(t);delete y.owner;delete y.base;return y}),historySchema:2};
-    const pack=await BAK.pack('Tebikae',VERSION,data,hs||[],{},warnings,{documents:true,categories:true,history:'端末のみ',deleted:'この端末のゴミ箱・旧履歴',fixed:'名前付き固定版',settings:'端末固有設定は対象外'});
+    if(protectionBusy)BAK.fail('データを保護中です。少し待ってください。');
+    const pack=await BAK.runLocked(async function(){
+      const snapshot=JSON.parse(stateStr()),warnings=[],all=await BAK.allHistory(verOpen);
+      const hs=all&&all.filter(visibleVersion).map(function(x){var y={...x};delete y.owner;return y});
+      if(hs===null)warnings.push('端末履歴を取得できませんでした。');
+      if(all&&all.some(x=>visibleVersion(x)&&!x.owner))warnings.push('所有者情報のない旧履歴を含みます。端末内で管理してください。');
+      const data={app:'Tebikae',version:VERSION,kind:'all',categories:snapshot.cats,memos:snapshot.memos,trash:snapshot.trash.filter(trashOwned).map(function(t){var y=BAK.clone(t);delete y.owner;delete y.base;return y}),historySchema:2};
+      return BAK.pack('Tebikae',VERSION,data,hs||[],{},warnings,{documents:true,categories:true,history:'端末のみ',deleted:'この端末のゴミ箱・旧履歴',fixed:'名前付き固定版',settings:'端末固有設定は対象外'});
+    });
     if(!confirm(BAK.exportNotice(pack.manifest))){msg.textContent='';return;}
     await saveFile(BAK.filename('Tebikae'),pack.blob,'application/zip');msg.textContent='バックアップを保存しました。';
   }catch(e){msg.textContent=e.code==='declined'?'':('バックアップを保存できません：'+e.message);}
 }
+
 $('fileIn').addEventListener('change',async function(){
   const f=this.files&&this.files[0];this.value='';if(!f)return;
   try{
     await BAK.runLocked(async function(){
       const parsed=await BAK.read(f,'Tebikae',[],VERSION),data=parsed.data,w=parsed.warnings;
+      if(data.historySchema!=null&&data.historySchema!==2)BAK.fail('未対応の履歴・ゴミ箱形式です。');
       let memos;
       if(Array.isArray(data.memos)) memos=BAK.unique(data.memos,'メモ').map(backupMemo);
       else if(parsed.legacy&&Array.isArray(data.notes)){
@@ -3253,6 +3286,7 @@ render(); paintStatus();
 loadLocal().then(async function(){
   try{legacyHistoryPresent=(await vtx('readonly',function(st){return st.count()}))>0}catch(e){legacyHistoryPresent=true}
   S.mode='ready';
+  initClock();
   if(S.sel!=='inbox' && S.sel!=='archive' && !S.cats.some(function(c){ return c.id===S.sel; })) S.sel='inbox';
   render(); paintStatus();
   Store.init();

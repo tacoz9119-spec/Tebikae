@@ -36,6 +36,7 @@ window.T={
   },
   age:async(key,days)=>{S.trash.find(t=>t.key===key).deletedAt=Date.now()-days*86400000;await persistSnapshot(stateStr());},
   expiry:key=>mayExpire(S.trash.find(t=>t.key===key)),
+  clockSuspect:v=>{recordClock(v)},
   export:()=>exportBackup(document.createElement('p')),
   import:async data=>{var f=typeof data==='string'?new File([data],'test.json'):new File([Uint8Array.from(data)],'test.zip',{type:'application/zip'});var e=document.getElementById('fileIn'),dt=new DataTransfer();dt.items.add(f);e.files=dt.files;e.dispatchEvent(new Event('change'));},
   conditional:async conflict=>{
@@ -113,6 +114,7 @@ with sync_playwright() as p:
     row=js(a,"T.move('expire',false)")
     assert not js(a,'k=>T.expiry(k)',row['key'])
     js(a,'k=>T.age(k,31)',row['key']);assert js(a,'k=>T.expiry(k)',row['key'])
+    js(a,'T.clockSuspect(true)');assert not js(a,'k=>T.expiry(k)',row['key']);js(a,'T.clockSuspect(false)')
     js(a,'k=>T.purge(k,true)',row['key'])
     assert not any(t['key']==row['key'] for t in state(a)['trash'])
     assert not js(a,"T.history('expire')")
@@ -134,6 +136,14 @@ with sync_playwright() as p:
     assert any(x.get('fixed') and x['name']=='保存版' for x in js(other,'id=>T.history(id)',imported['doc']))
     other.evaluate('x=>T.import(x)',list(raw));other.wait_for_timeout(1000)
     assert len(state(other)['trash'])==1,(state(other),d2)
+    # Two same-origin tabs: stale tab's CAS must not overwrite a newer save.
+    js(a,"T.seed('lease','concurrent')")
+    stale=c.new_page();stale.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    stale.goto(base+'/index.html',wait_until='domcontentloaded');stale.wait_for_function('T.ready()',timeout=20000)
+    js(a,"T.edit('lease','newer edit',false)")
+    rejected=js(stale,"async()=>{try{await T.move('lease',false);return false}catch(e){return true}}")
+    assert rejected and any(x['id']=='lease' and x['body']=='newer edit' for x in state(a)['memos'])
+    stale.close()
     assert not errors and not e2,(errors,e2)
     print('PASS legacy migration, retention/pin, history/state failure, trash/reload/restore, remote conflict, expiry/purge, conditional delete, ZIP+dedup',flush=True)
     b.close();c.close();browser.close()
