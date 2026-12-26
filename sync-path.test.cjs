@@ -12,7 +12,7 @@ const json=(x,status=200)=>new Response(JSON.stringify(x),{status});
 const wire=(d,t)=>({updateTime:t,fields:{j:{stringValue:JSON.stringify(d)},rev:{integerValue:String(d.rev)},dev:{stringValue:d.dev||''},t:{integerValue:'1'}}});
 function setup(){
  let counter=0,time=0,fail=false,cloud=new Map(),calls=[],race=null,afterWrite=null,durable=null;
- const S={memos:new Map(),cats:[],held:new Map(),retired:[],cur:null,view:'list'},M={memos:{},cats:{base:0,dirty:false,seq:0},deleted:{},uid:'fixture',lastConfirmed:0};
+ const S={memos:new Map(),cats:[],held:new Map(),retired:[],trash:[],cur:null,view:'list'},M={memos:{},cats:{base:0,dirty:false,seq:0},deleted:{},uid:'fixture',lastConfirmed:0};
  const Store={mode:'db',ready:true,user:{uid:'fixture',getIdToken:async()=>'fixture-token'},base:'users/fixture/tebikae',projectId:'fixture',generation:1,auth:null,suspending:false};
  function serverSet(id,doc){cloud.set(id,{doc:clone(doc),t:'2026-12-26T00:00:'+String(++time).padStart(2,'0')+'.000000Z'})}
  const fetch=async(url,opt)=>{
@@ -20,6 +20,12 @@ function setup(){
    let u=new URL(url),id=decodeURIComponent(u.pathname.split('/').pop()),method=opt.method;
    calls.push({id,method,condition:u.search,body:opt.body&&JSON.parse(opt.body)});
    if(method==='GET'){let r=cloud.get(id);return r?json(wire(r.doc,r.t)):json({},404)}
+   if(method==='DELETE'){
+     let r=cloud.get(id);
+     if(!r)return json({},404);
+     if(u.searchParams.get('currentDocument.updateTime')!==r.t)return json({error:{status:'FAILED_PRECONDITION'}},400);
+     cloud.delete(id);return json({});
+   }
    assert.equal(method,'PATCH');
    if(race){let cb=race;race=null;cb(id)}
    let r=cloud.get(id),ok=r?u.searchParams.get('currentDocument.updateTime')===r.t:u.searchParams.get('currentDocument.exists')==='false';
@@ -30,7 +36,7 @@ function setup(){
  };
  const ctx=vm.createContext({TextEncoder,TextDecoder,crypto:webcrypto,AbortController,setTimeout,clearTimeout,fetch,Store,S,M,DEV:'device',PUSH_DELAY:5400,DEVICE:()=>'Mac',
   uid:()=>('id'+(++counter)),nextRev:base=>Math.max((base||0)+1,100),offline:()=>false,editingCur:()=>false,
-  withTimeout:p=>p,renderKeep:()=>{},warnCut:()=>{},toast:()=>{},cancelJob:()=>{},queue:()=>{},verSave:async()=>{},H:new Map(),ov:{hidden:true},sheet:{querySelector:()=>null},closeSheet:()=>{},
+  withTimeout:p=>p,renderKeep:()=>{},reconnectRemote:async()=>{},warnCut:()=>{},toast:()=>{},cancelJob:()=>{},queue:()=>{},verSave:async()=>{},H:new Map(),ov:{hidden:true},sheet:{querySelector:()=>null},closeSheet:()=>{},
   esc:s=>s,plainOf:s=>s,cleanStr:s=>s,paintStatus:()=>{},
   mmeta:id=>M.memos[id]||(M.memos[id]={base:0,dirty:false,seq:0}),
   backupCats:xs=>xs.map(x=>({id:x.id,name:x.name})),
@@ -42,7 +48,7 @@ function setup(){
  });
  vm.runInContext(backup,ctx);ctx.BAK=ctx.BackupV1;
  vm.runInContext(slice('function itemsOf(m){','function cur(){')+
- slice('function cloudSession(){','async function conditionalDelete(')+
+ slice('function cloudSession(){','async function reconnectRemote(){')+
  slice('async function applyRemoteMemo(id,v,','/* 別の端末の変更で、メモの中身が大きく減ったときに知らせる */')+
  slice('async function applyRemoteCats(v,','function showCategoryConflict('),ctx);
  const doc=(body,rev=10)=>({app:'Tebikae',v:2,title:'fixture',body,cat:'',created:1,updated:1,order:0,archived:false,hideDone:false,items:[],rev,dev:'other-device'});
@@ -100,4 +106,26 @@ test('auth generation changes before the write: reject without sending any patch
 test('malformed server payload never overwrites the local memo',async()=>{
  const t=setup();t.local('memo','mine');t.serverSet('memo',{app:'Tebikae',rev:10,dev:'other',body:'bad'});
  await assert.rejects(t.ctx.pushMemo('memo'),/メモ同期データ/);assert.equal(t.S.memos.get('memo').body,'mine');assert.equal(t.calls.filter(c=>c.method==='PATCH').length,0);
+});
+
+test('actual deletion verifies the exact acknowledged fingerprint and current server updateTime',async()=>{
+ const t=setup();t.serverSet('memo',t.doc('known'));const fp=await t.ctx.fingerprint(t.cloud.get('memo').doc);
+ t.M.deleted.memo={base:10,fp,gen:'delete'};
+ await t.ctx.pushDelete('memo');
+ assert.equal(t.cloud.has('memo'),false);
+ assert.ok(t.calls.at(-1).condition.startsWith('?currentDocument.updateTime='));
+ assert.equal(t.M.deleted.memo,undefined);
+});
+test('legacy or same-revision changed deletion target remains on server',async()=>{
+ for(const known of [false,true]){
+  const t=setup();t.serverSet('memo',t.doc('old'));const fp=await t.ctx.fingerprint(t.cloud.get('memo').doc);
+  t.serverSet('memo',t.doc('new',10));t.M.deleted.memo={base:10,fp:known?fp:null,gen:'delete'};
+  await t.ctx.pushDelete('memo');
+  assert.equal(t.cloud.get('memo').doc.body,'new');assert.equal(t.calls.some(c=>c.method==='DELETE'),false);
+ }
+});
+test('a queued snapshot of a memo already in trash must be checked against server before showing it',async()=>{
+ const t=setup();t.S.trash.push({doc:'memo'});
+ await t.ctx.applyRemoteMemo('memo',t.doc('stale'),true,t.ctx.cloudSession());
+ assert.equal(t.S.memos.has('memo'),false);assert.equal(t.calls[0].method,'GET');
 });
