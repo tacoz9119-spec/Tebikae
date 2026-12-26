@@ -1057,7 +1057,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
     <span id="syncMark" role="status" data-st="busy" aria-label="接続中…" title="接続中…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/><path class="m m-done" d="M9.5 14.2l1.8 1.8 3.4-3.6"/><path class="m m-busy" d="M9.3 14.6h.01M12 14.6h.01M14.7 14.6h.01" stroke-width="2.4"/><path class="m m-off" d="M3.5 3.5l17 17"/><path class="m m-err" d="M12 11.3v2.6M12 16.4h.01" stroke-width="2.2"/></svg></span>
   </header>
 
-  <div id="ownerLock" hidden style="padding:24px"><p>この端末のメモはアカウントに関連付けられています。元のアカウントでログインしてください。</p><button type="button" id="ownerLogin">ログイン・設定</button></div>
+  <div id="ownerLock" hidden style="padding:24px"><p id="ownerMessage" role="status">読み込み中…</p><button type="button" id="ownerLogin" hidden>ログイン・設定</button></div>
   <div id="main">
     <aside id="side" class="pn" aria-label="カテゴリ"></aside>
 
@@ -1141,7 +1141,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.62.0';
+var VERSION='1.62.1';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2338,7 +2338,10 @@ function ownerLocked(){return !!M.uid&&(!Store.authKnown||!Store.user||Store.use
 function updateOwnerLock(){
   var locked=ownerLocked(),main=$('main'),notice=$('ownerLock');
   if(!main||!notice)return;
+  var checking=locked&&!Store.authKnown;
   main.style.display=locked?'none':'';main.inert=locked;notice.hidden=!locked;
+  $('ownerMessage').textContent=checking?'読み込み中…':'この端末のメモはアカウントに関連付けられています。元のアカウントでログインしてください。';
+  $('ownerLogin').hidden=checking||!locked;
   $('bSearch').hidden=locked;$('q').disabled=locked;
   if(locked){S.cur=null;S.view='list';closeSheet();}
   else if(S.mode==='ready')render();
