@@ -1676,7 +1676,7 @@ async function pushRecord(id){
 async function pushMemo(id){return pushRecord(id)}
 async function pushCats(){return pushRecord('_meta')}
 
-async function conditionalDelete(id,token,user,base){
+async function conditionalDelete(id,token,user,base,strict){
   if(!user||!Store.projectId||base!=='users/'+user.uid+'/tebikae')throw new Error('同期アカウントを確認できません。');
   var url='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(Store.projectId)+'/databases/(default)/documents/'+base.split('/').concat(id).map(encodeURIComponent).join('/');
   var session=cloudSession();if(session.user!==user||session.base!==base)throw Error('同期アカウントが変更されました。');
@@ -1686,7 +1686,7 @@ async function conditionalDelete(id,token,user,base){
     if(r.status===404)return 'alreadyAbsent';
     if(!r.ok)throw new Error('同期先の確認に失敗しました（'+r.status+'）');
     var doc=await r.json(),f=doc.fields||{},rev=Number(f.rev&&f.rev.integerValue||0);
-    if(!Number.isSafeInteger(rev)||!token.base||rev!==token.base||typeof doc.updateTime!=='string')return 'conflict';
+    if(!Number.isSafeInteger(rev)||!token.base||rev!==token.base||typeof doc.updateTime!=='string'||strict&&!token.fp)return 'conflict';
     if(token.fp){var current=decodeRestDoc(doc);if(await fingerprint(current)!==token.fp)return 'conflict';}
     assertSession(session);if(Store.user!==user||Store.base!==base||M.deleted[id]!==token)throw new Error('同期状態が変更されました。');
     // Firestore checks last update time atomically at deletion; no read/delete race.
@@ -1701,7 +1701,7 @@ async function conditionalDelete(id,token,user,base){
 }
 async function pushDelete(id){
   if(Store.mode!=='db'||!Store.ready||offline()||!M.deleted[id])return;
-  var token=M.deleted[id],base=Store.base,user=Store.user,session=cloudSession(),result=await conditionalDelete(id,token,user,base);
+  var token=M.deleted[id],base=Store.base,user=Store.user,session=cloudSession(),result=await conditionalDelete(id,token,user,base,true);
   assertSession(session);if(Store.base!==base||M.deleted[id]!==token)return;
   delete M.deleted[id];M.lastConfirmed=Date.now();await persistForSync();
   if(result==='conflict'){
@@ -1729,7 +1729,7 @@ async function applyRemoteMemo(id,v,fromSync,session,confirmed){
     validateCloud(id,v);var fp=await fingerprint(v);assertSession(s);r={doc:v,fp:fp};
     // A queued old snapshot can arrive after our own write. In ambiguous cases
     // compare the current server document before replacing anything.
-    if(loc&&(x.pending||(+v.rev||0)<=(x.base||0)&&x.fp!==fp)){
+    if((loc&&(x.pending||(+v.rev||0)<=(x.base||0)&&x.fp!==fp))||(!loc&&S.trash.some(function(t){return t.doc===id}))){
       r=await readCloud(s,id);assertSession(s);
     }
   }
