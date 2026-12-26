@@ -1,0 +1,133 @@
+"""Test the actual application with isolated browser storage and mock REST.
+No real Firebase, sign-in, or user data. Uses the same hook technique as history tests."""
+import os, json, re, http.server, socketserver, threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parent
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+server=socketserver.TCPServer(('127.0.0.1',0),lambda *a,**k:Quiet(*a,directory=str(ROOT),**k))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+base=f'http://127.0.0.1:{server.server_address[1]}'
+src=(ROOT/'index.html').read_text()
+i=src.index('var BAK=BackupV1');pos=src.rfind('})();',src.rfind('<script',0,i),src.index('</script>',i))
+assert pos>i
+hook=r"""
+var fixtureCloud={},fixtureTick=0,fixtureCalls=[],fixtureRace=null,fixtureLost=false,fixtureAuthChange=false,fixtureListener=null,fixturePause=null;
+const fixtureURL='https://firestore.googleapis.com/v1/projects/fixture/databases/(default)/documents/users/fixture-user/tebikae/';
+const fcClone=x=>JSON.parse(JSON.stringify(x));
+const fcResponse=(x,status=200)=>new Response(JSON.stringify(x),{status});
+const fcWire=r=>({updateTime:r.time,fields:{j:{stringValue:JSON.stringify(r.doc)},rev:{integerValue:String(r.doc.rev)},dev:{stringValue:r.doc.dev||''},t:{integerValue:'1'}}});
+function fcSet(id,doc){fixtureCloud[id]={doc:fcClone(doc),time:new Date(1800000000000+(++fixtureTick)*1000).toISOString()};}
+function fcStart(rows){
+  Store.generation++;Store.mode='db';Store.ready=true;Store.configured=true;Store.authKnown=true;Store.auth=null;Store.user={uid:'fixture-user',email:'fixture@example.invalid',getIdToken:async()=>'fixture-token'};
+  Store.projectId='fixture';Store.base='users/fixture-user/tebikae';Store.suspending=false;M.uid='fixture-user';
+  fixtureCloud=rows?fcClone(rows):{};fixtureTick=Object.keys(fixtureCloud).length+100;fixtureCalls=[];lastError=null;syncErrors={};
+  // Avoid nondeterministic automatic cloud jobs; actual run() is invoked below.
+  queue=function(key,fn){jobs[key]=fn;paintStatus()};
+  Store.db={collection:p=>({onSnapshot:(next,err)=>{if(p!==Store.base)throw Error('wrong collection');fixtureListener=next;return ()=>{fixtureListener=null}}})};
+  window.fetch=async function(url,opt){
+    if(!url.startsWith(fixtureURL)||opt.headers.Authorization!=='Bearer fixture-token')throw Error('non-fixture network attempt');
+    var u=new URL(url),id=decodeURIComponent(u.pathname.split('/').pop()),method=opt.method,r=fixtureCloud[id];
+    fixtureCalls.push({id,method,condition:u.search,body:opt.body||null});
+    if(method==='GET'){if(fixtureAuthChange){fixtureAuthChange=false;Store.generation++}return r?fcResponse(fcWire(r)):fcResponse({},404)}
+    if(method!=='PATCH')throw Error('unexpected method');
+    if(fixtureRace){fcSet(id,fixtureRace);fixtureRace=null;r=fixtureCloud[id]}
+    if(r?u.searchParams.get('currentDocument.updateTime')!==r.time:u.searchParams.get('currentDocument.exists')!=='false')return fcResponse({error:{status:'FAILED_PRECONDITION'}},400);
+    var d=JSON.parse(JSON.parse(opt.body).fields.j.stringValue);fcSet(id,d);
+    if(fixtureLost){fixtureLost=false;throw Error('lost reply after commit')}
+    return fcResponse(fcWire(fixtureCloud[id]));
+  };
+  updateOwnerLock();return ensureLocal();
+}
+window.T={
+ ready:()=>IDB.db&&S.mode==='ready'&&Store.authKnown,
+ start:fcStart,
+ status:()=>statusInfo().text, state:()=>JSON.parse(stateStr()),durable:async()=>JSON.parse(await IDB.get('state')),cloud:()=>fcClone(fixtureCloud),calls:()=>fcClone(fixtureCalls),
+ seed:async(id,body)=>{var m=newMemo('fixture','');m.id=id;m.body=body;S.memos.set(id,m);markDirty(id);await ensureLocal();},
+ edit:(id,body)=>{var m=S.memos.get(id);m.body=body;touch(m);},
+ save:ensureLocal,
+ run:async(id)=>{var key=id==='_meta'?'cats':'m:'+id;jobs[key]=id==='_meta'?pushCats:()=>pushMemo(id);await run(key);},
+ remote:(id,doc)=>fcSet(id,doc),
+ race:doc=>{fixtureRace=doc},lost:()=>{fixtureLost=true},authChange:()=>{fixtureAuthChange=true},
+ failLocal:async(id)=>{var orig=persistSnapshot;persistSnapshot=()=>Promise.reject(Error('injected IDB error'));try{await T.run(id)}finally{persistSnapshot=orig}},
+ pause:()=>{var orig=BAK.write,release;var gate=new Promise(r=>release=r);fixturePause={release,orig};BAK.write=async function(db,stores,fn){if(db===IDB.db)await gate;return orig(db,stores,fn)};persistLocalNow();},
+ release:async()=>{var p=fixturePause;BAK.write=p.orig;p.release();fixturePause=null;await persistTail;},
+ cats:async(name)=>{S.cats=[{id:'cat1',name:name}];saveMeta();await ensureLocal();},
+ chooseLocal:async()=>{await resolveCategoryConflict(true);},
+ subscribe:()=>{Store.ready=false;subscribe()},
+ emit:async(cache,pending)=>{var docs=Object.entries(fixtureCloud).map(([id,r])=>({id,pending:false,data:()=>fcClone(r.doc)}));fixtureListener({fromCache:cache,pending:pending,docs,docChanges:()=>docs.map(d=>({type:'modified',doc:d}))});await remoteTail;},
+ lock:()=>{Store.onUser(null);return {locked:ownerLocked(),main:getComputedStyle($('main')).display,notice:!$('ownerLock').hidden}},
+};
+"""
+instrumented=src[:pos]+hook+src[pos:]
+with sync_playwright() as p:
+    browser=getattr(p,os.environ.get('TEST_BROWSER','chromium')).launch(headless=True)
+    c=browser.new_context(service_workers='block',accept_downloads=True)
+    c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+    page=c.new_page(); errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
+    page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    def load():
+        page.goto(base+'/index.html',wait_until='domcontentloaded')
+        page.wait_for_function('window.T && T.ready()',timeout=20000)
+    def ev(expr,arg=None):return page.evaluate(expr,arg)
+    def state():return ev('T.state()')
+    def cloud():return ev('T.cloud()')
+    def memo(id):return next(m for m in state()['memos'] if m['id']==id)
+    load();assert ev('T.start(null)')
+    ev("T.seed('memo','first')");ev("T.run('memo')")
+    assert cloud()['memo']['doc']['body']=='first'
+    assert state()['meta']['memos']['memo']['dirty'] is False
+    assert ev('T.calls()')[-1]['condition']=='?currentDocument.exists=false'
+    assert ev('T.durable()')['meta']['memos']['memo']['fp']
+    # While a real IndexedDB write is pending, do not report saved.
+    ev("T.edit('memo','saving')");ev('T.pause()')
+    assert '保存中' in ev('T.status()'),ev('T.status()')
+    ev("T.edit('memo','later')");ev('T.release()')
+    assert ev('T.save()')
+    assert ev('T.durable()')['memos'][0]['body']=='later'
+    ev("T.run('memo')")
+    assert cloud()['memo']['doc']['body']=='later'
+    # Same revision and ID, but different server content between GET and PATCH.
+    ev("T.edit('memo','local edit')");ev('T.save()')
+    x=cloud()['memo']['doc'];x['body']='remote edit';x['syncOp']='external'
+    ev('x=>T.race(x)',x);ev("T.run('memo')")
+    assert memo('memo')['body']=='remote edit'
+    assert sum(m['body']=='local edit' and '競合版' in m['title'] for m in state()['memos'])==1
+    assert cloud()['memo']['doc']['body']=='remote edit'
+    # Commit succeeded but reply was lost. Persist op, then restart with later edit.
+    ev("T.seed('lost','first lost')");ev('T.lost()');ev("T.run('lost')")
+    assert state()['meta']['memos']['lost']['pending']['doc']['syncOp']==cloud()['lost']['doc']['syncOp']
+    ev("T.edit('lost','newer edit')");ev('T.save()');rows=cloud()
+    load();assert ev('x=>T.start(x)',rows)
+    ev("T.run('lost')")
+    assert state()['meta']['memos']['lost']['dirty'] and cloud()['lost']['doc']['body']=='first lost'
+    ev("T.run('lost')");assert cloud()['lost']['doc']['body']=='newer edit'
+    assert state()['meta']['memos']['lost']['dirty'] is False
+    # Failure before local commit: no PATCH.
+    ev("T.edit('lost','local failure')");n=len(ev('T.calls()'))
+    ev("T.failLocal('lost')");assert len(ev('T.calls()'))==n
+    assert '保存できません' in ev('T.status()')
+    assert ev('T.save()');ev("T.run('lost')");assert cloud()['lost']['doc']['body']=='local failure'
+    # Different names of the same category; user explicitly chooses local.
+    ev("T.cats('original')");ev("T.run('_meta')")
+    ev("T.cats('local category')");cat=cloud()['_meta']['doc'];cat['categories'][0]['name']='remote category';cat['syncOp']='other'
+    ev("x=>T.remote('_meta',x)",cat);ev("T.run('_meta')")
+    assert state()['cats'][0]['name']=='local category'
+    assert state()['meta']['cats']['conflict']['remote'][0]['name']=='remote category'
+    ev('T.chooseLocal()');assert any('remote category' in m['body'] and 'local category' in m['body'] for m in state()['memos'])
+    ev("T.run('_meta')");assert cloud()['_meta']['doc']['categories'][0]['name']=='local category'
+    # Session change invalidates the GET result before PATCH.
+    ev("T.seed('session','protected')");n=len(ev('T.calls()'));ev('T.authChange()');ev("T.run('session')")
+    assert not any(c['method']=='PATCH' for c in ev('T.calls()')[n:])
+    # Cached and pending subscription snapshots may not remove or overwrite data.
+    ev('T.subscribe()');x=cloud()['memo']['doc'];x['body']='remote snapshot';x['rev']+=1;x['syncOp']='snap'
+    ev("x=>T.remote('memo',x)",x);ev('T.emit(true,false)');assert memo('memo')['body']=='remote edit'
+    ev('T.emit(false,true)');assert memo('memo')['body']=='remote edit'
+    ev('T.emit(false,false)');assert memo('memo')['body']=='remote snapshot'
+    lock=ev('T.lock()');assert lock['locked'] and lock['main']=='none' and lock['notice'],lock
+    assert not errors,errors
+    print('PASS: real IndexedDB, durable pending operation/restart, conflict copy, categories, account generation, cached snapshots and lock',flush=True)
+    c.close();browser.close()
