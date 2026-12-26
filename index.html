@@ -1057,6 +1057,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
     <span id="syncMark" role="status" data-st="busy" aria-label="接続中…" title="接続中…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/><path class="m m-done" d="M9.5 14.2l1.8 1.8 3.4-3.6"/><path class="m m-busy" d="M9.3 14.6h.01M12 14.6h.01M14.7 14.6h.01" stroke-width="2.4"/><path class="m m-off" d="M3.5 3.5l17 17"/><path class="m m-err" d="M12 11.3v2.6M12 16.4h.01" stroke-width="2.2"/></svg></span>
   </header>
 
+  <div id="ownerLock" hidden style="padding:24px"><p>この端末のメモはアカウントに関連付けられています。元のアカウントでログインしてください。</p><button type="button" id="ownerLogin">ログイン・設定</button></div>
   <div id="main">
     <aside id="side" class="pn" aria-label="カテゴリ"></aside>
 
@@ -1140,7 +1141,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.61.0';
+var VERSION='1.62.0';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1284,7 +1285,7 @@ function countIn(sel){ var k=0; S.memos.forEach(function(m){ if(inCat(m, sel)) k
    手を止めて0.4秒後にこの端末（IndexedDB）へ保存し、その5秒後にアカウント（Firebase）へ送る。
    アカウントでは、メモ1件を1つの文書（users/あなたのUID/tebikae/メモのID）として持ち、カテゴリは「_meta」に入れる。 */
 var DEV='d'+uid();
-var M={ memos:{}, cats:{ base:0, dirty:false }, deleted:{}, uid:null };
+var M={ memos:{}, cats:{ base:0, dirty:false, seq:0 }, deleted:{}, uid:null, lastConfirmed:0 };
 function mmeta(id){ return M.memos[id] || (M.memos[id]={ base:0, dirty:false, seq:0 }); }
 function nextRev(base){ return Math.max((base||0)+1, Date.now()); }
 function DEVICE(){ var u=navigator.userAgent||''; if(/iPhone/.test(u)) return 'iPhone'; return navigator.maxTouchPoints>1 ? 'iPad' : 'Mac'; }
@@ -1297,24 +1298,16 @@ function withTimeout(p, ms){
 }
 /* 文書には中身をJSONの文字列（j）で入れる（Kousei・Hongakiと同じ形） */
 function wrapDoc(d){
-  return { id:d.id, data:function(){ var v=d.data(); if(!v) return v; if(typeof v.j==='string'){ try{ return JSON.parse(v.j); }catch(e){ return null; } } return v; } };
+  return { id:d.id, pending:!!(d.metadata&&d.metadata.hasPendingWrites), data:function(){ var v=d.data(); if(!v) return v; if(typeof v.j==='string'){ try{ return JSON.parse(v.j); }catch(e){ return null; } } return v; } };
 }
 function fsAdapter(fs){
   return {
-    doc:function(p){
-      var ref=FB.doc(fs, p);
-      return {
-        set:function(o){ return withTimeout(FB.setDoc(ref, { j:JSON.stringify(o), rev:o.rev||0, dev:o.dev||'', t:Date.now() })); },
-        delete:function(){ return withTimeout(FB.deleteDoc(ref)); },
-        get:function(){return withTimeout(FB.getDoc(ref)).then(function(sn){return sn.exists()?wrapDoc(sn).data():null})}
-      };
-    },
     collection:function(p){
       var ref=FB.collection(fs, p);
       return {
         onSnapshot:function(next, err){
           return FB.onSnapshot(ref, {includeMetadataChanges:true}, function(sn){
-            next({ fromCache:sn.metadata.fromCache, docs:sn.docs.map(wrapDoc), docChanges:function(){ return sn.docChanges().map(function(c){ return { type:c.type, doc:wrapDoc(c.doc) }; }); } });
+            next({ fromCache:sn.metadata.fromCache, pending:sn.metadata.hasPendingWrites, docs:sn.docs.map(wrapDoc), docChanges:function(){ return sn.docChanges({includeMetadataChanges:true}).map(function(c){ return { type:c.type, doc:wrapDoc(c.doc) }; }); } });
           }, err);
         }
       };
@@ -1322,32 +1315,34 @@ function fsAdapter(fs){
   };
 }
 var Store={
-  mode:'pending', db:null, base:null, ready:false, configured:false, auth:null, user:null, unsub:null, authKnown:false,
+  mode:'pending', db:null, base:null, ready:false, configured:false, auth:null, user:null, unsub:null, authKnown:false, generation:0, suspending:false,
   signedOut:function(){ return this.configured && this.authKnown && !this.user; },
   init:function(){
     var cfg=window.TEBIKAE_FIREBASE||window.HONGAKI_FIREBASE||window.GENKO_FIREBASE||window.BUNPITU_FIREBASE;
-    if(!window.FB || !cfg || !cfg.apiKey){ this.mode='local'; this.ready=true; this.authKnown=true; paintStatus(); return; }
+    if(!window.FB || !cfg || !cfg.apiKey){ this.mode='local'; this.ready=true; this.authKnown=true;updateOwnerLock();paintStatus(); return; }
     try{
       var app=FB.initializeApp(cfg);
       this.auth=FB.getAuth(app); this.fs=FB.getFirestore(app); this.projectId=cfg.projectId;this.configured=true;
-    }catch(e){ this.mode='local'; this.ready=true; this.authKnown=true; paintStatus(); return; }
+    }catch(e){ this.mode='local'; this.ready=true; this.authKnown=true;updateOwnerLock();paintStatus(); return; }
     FB.onAuthStateChanged(this.auth, function(u){ Store.onUser(u); });
   },
   onUser:function(u){
+    if(this.auth&&((this.auth.currentUser&&this.auth.currentUser.uid)||null)!==((u&&u.uid)||null))return;
     if(protectionBusy || BAK.runLocked.busy){ setTimeout(function(){ Store.onUser(u); }, 200); return; }
     this.authKnown=true;
     if(u && this.user && u.uid===this.user.uid) return;
+    this.generation++;this.suspending=false;subscriptionGen++;S.held.clear();
     if(this.unsub){ try{ this.unsub(); }catch(e){} this.unsub=null; }
     Object.keys(timers).forEach(function(k){ cancelJob(k); });
-    lastError=null;
+    lastError=null;syncErrors={};
     if(u){
       if(M.uid && M.uid!==u.uid){
         this.user=null; this.db=null; this.base=null; this.mode='local'; this.ready=true;
-        paintStatus(); toast('別アカウントの端末データがあります。同期を開始しません。');
+        updateOwnerLock();paintStatus(); toast('別アカウントの端末データがあります。同期を開始しません。');
         FB.signOut(this.auth).catch(function(){}); return;
       }
       if(!M.uid&&!BackupV1.claimOwner('Tebikae',u.uid,u.email,(S.memos.size>0||S.trash.length>0||legacyHistoryPresent))){
-        this.user=null;this.db=null;this.base=null;this.mode='local';this.ready=true;paintStatus();FB.signOut(this.auth).catch(function(){});return;
+        this.user=null;this.db=null;this.base=null;this.mode='local';this.ready=true;updateOwnerLock();paintStatus();FB.signOut(this.auth).catch(function(){});return;
       }
       M.uid=u.uid;
       this.user=u; this.db=fsAdapter(this.fs); this.base='users/'+u.uid+'/tebikae';
@@ -1357,11 +1352,7 @@ var Store={
       this.user=null; this.db=null; this.base=null;
       this.mode='local'; this.ready=true;
     }
-    paintStatus(); if(syncDraw) syncDraw();
-  },
-  retry:async function(fn){
-    try{ return await fn(); }
-    catch(e){ if(e && (e.code==='unavailable' || e.code==='deadline-exceeded' || !e.code)){ await sleep(400+Math.random()*500); return await fn(); } throw e; }
+    updateOwnerLock();paintStatus(); if(syncDraw) syncDraw();
   }
 };
 /* ファイルの保存：iPhone・iPadは共有シートから「"ファイル"に保存」、Macはダウンロード */
@@ -1382,7 +1373,7 @@ function saveFile(name, data, type){
 }
 var dl={ save:function(o){ return saveFile(o.filename, o.data, 'application/json'); } };
 
-var localTimer=null, localError=false, editPending=false;
+var localTimer=null, localError=false, editPending=false, savingCount=0, fallbackState;
 var IDB={
   db:null,
   open:function(){
@@ -1411,8 +1402,10 @@ var IDB={
 var LOCAL_KEY='tebikae-state';
 function stateStr(){ return JSON.stringify({ v:1, cats:S.cats, memos:Array.from(S.memos.values()).map(function(m){ var d=serialize(m); d.id=m.id; return d; }), meta:M, trash:S.trash, retired:S.retired }); }
 var persistedState, persistTail=Promise.resolve(), protectionBusy=false, legacyHistoryPresent=false;
+
 function persistSnapshot(str){
   if(!IDB.db) return Promise.reject(new Error('端末保存領域を開けません。'));
+  savingCount++;
   var task=persistTail.then(async function(){
     await BAK.write(IDB.db,['kv'],function(tx){
       var st=tx.objectStore('kv'),r=st.get('state');r.onsuccess=function(){
@@ -1421,22 +1414,46 @@ function persistSnapshot(str){
       };
     });
     persistedState=str;
-  });
+  }).finally(function(){savingCount--;});
   persistTail=task.catch(function(){});
   return task;
 }
-function persistLocalNow(){
-  clearTimeout(localTimer); localTimer=null; editPending=false;
-  if(S.mode==='loading')return;
-  if(protectionBusy||BAK.runLocked.busy){localTimer=setTimeout(persistLocalNow,400);return;}
+function savedHere(){return IDB.db?persistedState===stateStr():fallbackState===stateStr();}
+async function persistLocalNow(){
+  clearTimeout(localTimer);localTimer=null;
+  if(S.mode==='loading')return false;
+  if(protectionBusy||BAK.runLocked.busy){localSoon();return false;}
   var str=stateStr();
-  if(IDB.db){ var task=persistSnapshot(str); task.then(function(){ if(localError){ localError=false; paintStatus(); } },function(){localError=true;paintStatus()}); return task; }
-  try{ localStorage.setItem(LOCAL_KEY,str);localError=false; }catch(e){localError=true;}
+  editPending=true;paintStatus();
+  try{
+    if(IDB.db){await persistSnapshot(str);}
+    else {localStorage.setItem(LOCAL_KEY,str);fallbackState=str;}
+    editPending=!savedHere();
+    if(!editPending)localError=false;
+    paintStatus();return !editPending;
+  }catch(e){localError=true;editPending=true;paintStatus();return false;}
 }
+// Commit exactly the job metadata/snapshot that is about to be sent.
+// A later edit may still be in memory; its dirty marker is not cleared.
+async function persistForSync(){
+  try{await persistSnapshot(stateStr());localError=false;editPending=!savedHere();paintStatus();}
+  catch(e){localError=true;editPending=true;paintStatus();throw e;}
+}
+async function ensureLocal(){
+  if(protectionBusy||BAK.runLocked.busy)return false;
+  for(var i=0;i<3;i++){
+    await persistTail;
+    if(!localError&&savedHere()&&!savingCount){editPending=false;paintStatus();return true;}
+    if(await persistLocalNow())return true;
+    if(localError)return false;
+  }
+  return false;
+}
+
 /* Destructive changes: persist current state first, stage history, CAS the new state, then publish.
    No sync job or account switch runs while this short operation holds the lock. */
-async function protect(fn){
-  if(protectionBusy||BAK.runLocked.busy||inflight) throw new Error('同期・保存処理中です。少し待ってもう一度操作してください。');
+async function protect(fn,fromSync){
+  if(protectionBusy||BAK.runLocked.busy||((inflight||remoteWorking)&&!fromSync)) throw new Error('同期・保存処理中です。少し待ってもう一度操作してください。');
   if(!IDB.db||S.mode==='loading') throw new Error('端末保存領域を開けません。');
   protectionBusy=true;var prev=document.body.inert;document.body.inert=true;
   try{
@@ -1445,9 +1462,9 @@ async function protect(fn){
     await persistSnapshot(before);
     if(stateStr()!==before)throw new Error('データが変更されました。');
     var result=await fn(JSON.parse(before),before);
-    localError=false;editPending=false;return result;
+    localError=false;editPending=!savedHere();return result;
   }catch(e){localError=true;throw e}
-  finally{protectionBusy=false;document.body.inert=prev;paintStatus();setTimeout(syncDirty,100)}
+  finally{protectionBusy=false;document.body.inert=prev;if(editPending&&!localError)localSoon();paintStatus();setTimeout(syncDirty,100)}
 }
 async function commitProtected(snap,before,publish){
   if(stateStr()!==before)throw new Error('データが変更されました。');
@@ -1458,7 +1475,7 @@ async function commitProtected(snap,before,publish){
 function protectionError(e){toast('操作を完了できませんでした：'+(e&&e.message||'端末保存エラー'))}
 
 var LOCAL_DELAY=400, PUSH_DELAY=5400, RETRY_DELAY=20000;
-function localSoon(){ clearTimeout(localTimer); localTimer=setTimeout(function(){ persistLocalNow(); paintStatus(); }, LOCAL_DELAY); }
+function localSoon(){ editPending=true;clearTimeout(localTimer); localTimer=setTimeout(function(){ persistLocalNow(); paintStatus(); }, LOCAL_DELAY); }
 async function loadLocal(){
   var str=null;
   if(await IDB.open()){ persistedState=await IDB.get('state');str=persistedState; }
@@ -1471,44 +1488,51 @@ async function loadLocal(){
   S.trash=Array.isArray(d.trash)?d.trash:retained&&retained.trash||[]; S.retired=Array.isArray(d.retired)?d.retired:retained&&retained.retired||[];
   (d.memos||[]).forEach(function(x){ if(x && typeof x.id==='string') S.memos.set(x.id, deserialize(x.id, x)); });
   var mt=d.meta||{};
-  M.memos=mt.memos||{}; M.cats=mt.cats||{ base:0, dirty:false }; M.deleted=mt.deleted||{}; M.uid=mt.uid||null;
+  M.memos=mt.memos||{}; M.cats=mt.cats||{ base:0, dirty:false }; M.deleted=mt.deleted||{}; M.uid=mt.uid||null;M.lastConfirmed=mt.lastConfirmed||0;M.cats.seq=M.cats.seq||0;
+  if(!IDB.db)fallbackState=stateStr();
 }
 /* 配色・開いていたカテゴリは、この端末だけに覚える */
 function pref(k, v){ try{ if(v===undefined) return localStorage.getItem('tebikae-'+k); localStorage.setItem('tebikae-'+k, v); }catch(e){ return null; } }
 function cleanCats(a){ return (Array.isArray(a)?a:[]).filter(function(c){ return c && typeof c.id==='string'; }).map(function(c){ return { id:c.id, name:String(c.name||'') }; }); }
 
 /* ---------- 送る順番 ---------- */
-var timers={}, jobs={}, inflight=0, lastError=null;
-function queue(key, fn, delay){
-  if(timers[key]) clearTimeout(timers[key]);
-  jobs[key]=fn;
-  timers[key]=setTimeout(function(){ run(key); }, delay==null ? PUSH_DELAY : delay);
-  paintStatus();
+
+var timers={}, jobs={}, inflight=0, lastError=null, syncErrors={}, remoteWorking=0;
+function queue(key,fn,delay){
+  if(timers[key])clearTimeout(timers[key]);jobs[key]=fn;
+  timers[key]=setTimeout(function(){run(key)},delay==null?PUSH_DELAY:delay);paintStatus();
 }
 var runningKeys=new Set();
 async function run(key){
-  if(protectionBusy||BAK.runLocked.busy||runningKeys.has(key)){if(jobs[key])queue(key,jobs[key],500);return;}
-  var fn=jobs[key];
-  clearTimeout(timers[key]); delete timers[key]; delete jobs[key];
-  if(!fn) return;
-  runningKeys.add(key);inflight++; paintStatus();
-  try{
-    await persistTail;
-    if(!IDB.db)throw new Error('端末保存領域を開けません。');
-    // Never send an edit or deletion that has not been durably committed by this tab.
-    if(localError||stateStr()!==persistedState){localSoon();queue(key,fn,1000);return;}
-    await fn(); lastError=null;
+  if(protectionBusy||BAK.runLocked.busy||inflight||remoteWorking||Store.suspending){
+    if(jobs[key])queue(key,jobs[key],500);return;
   }
-  catch(e){ lastError=e||{}; retrySoon(); }
-  finally{ runningKeys.delete(key);inflight--; paintStatus(); }
+  var fn=jobs[key];cancelJob(key);if(!fn)return;
+  if(Store.mode!=='db'||!Store.ready||offline())return;
+  var session=cloudSession();
+  runningKeys.add(key);inflight++;paintStatus();
+  try{
+    await persistTail;assertSession(session);
+    if(!IDB.db)throw Error('端末保存領域を開けません。');
+    if(localError||!savedHere()||savingCount){
+      if(!await ensureLocal()){retrySoon();return;}
+    }
+    assertSession(session);
+    if(!savedHere()){localSoon();if(jobs[key]===undefined)queue(key,fn,1000);return;}
+    await fn();if(sessionValid(session)){delete syncErrors[key];}
+  }catch(e){if(sessionValid(session)){syncErrors[key]=e||{};retrySoon();}}
+  finally{runningKeys.delete(key);inflight--;paintStatus();}
 }
-/* 送れなかったときは、20秒後に送り直す */
 var retryTimer=null;
-function retrySoon(){ if(retryTimer) return; retryTimer=setTimeout(function(){ retryTimer=null; syncDirty(); }, RETRY_DELAY); }
-function flushAll(){ if(localTimer) persistLocalNow(); Object.keys(jobs).forEach(function(k){ run(k); }); }
-function flush(){ flushAll(); return Promise.resolve(); }
-function cancelJob(k){ if(timers[k]){ clearTimeout(timers[k]); delete timers[k]; } delete jobs[k]; }
-function offline(){ return navigator.onLine===false; }
+function retrySoon(){if(retryTimer)return;retryTimer=setTimeout(async function(){retryTimer=null;if(localError&&!await ensureLocal()){retrySoon();return;}syncDirty()},RETRY_DELAY)}
+async function flushAll(){
+  if(!await ensureLocal())return false;
+  if(Store.mode==='db'&&Store.ready&&!offline()&&!Store.suspending)syncDirty();
+  return true;
+}
+function flush(){return flushAll()}
+function cancelJob(k){if(timers[k])clearTimeout(timers[k]);delete timers[k];delete jobs[k]}
+function offline(){return navigator.onLine===false}
 
 function markDirty(id){
   var x=mmeta(id); x.dirty=true; x.seq=(x.seq||0)+1;
@@ -1523,38 +1547,148 @@ function touch(m){
   clearTimeout(listTimer); listTimer=setTimeout(function(){ renderSide(); renderTabs(); renderList(); }, 350);
 }
 function saveMeta(){
-  M.cats.dirty=true; editPending=true; localSoon();
+  M.cats.dirty=true;M.cats.seq=(M.cats.seq||0)+1;editPending=true;localSoon();
   if(Store.mode==='db') queue('cats', pushCats); else paintStatus();
 }
 
-async function pushMemo(id){
-  if(Store.mode!=='db' || !Store.ready || offline()) return;
-  if(S.held.has(id)) return;   /* 別の端末の版を受け取り待ちのメモは、書き終えてから比べる */
-  var m=S.memos.get(id); if(!m) return;
-  var x=mmeta(id), seq=x.seq, rev=nextRev(x.base), doc=serialize(m); doc.rev=rev; doc.dev=DEV;
-  await Store.retry(function(){ return Store.db.doc(Store.base+'/'+id).set(doc); });
-  x.base=rev; if(x.seq===seq && !S.held.has(id)) x.dirty=false;
-  localSoon();
+/* Conditional REST synchronization. The same id-token, project and collection
+   are captured for one job. No SDK setDoc retry can overwrite a newer version. */
+function cloudSession(){return {user:Store.user,base:Store.base,project:Store.projectId,gen:Store.generation}}
+function sessionValid(s){
+  return !!s.user&&s.user===Store.user&&s.base===Store.base&&s.project===Store.projectId&&s.gen===Store.generation&&
+    s.base==='users/'+s.user.uid+'/tebikae'&&(!Store.auth||Store.auth.currentUser&&Store.auth.currentUser.uid===s.user.uid)&&(!M.uid||M.uid===s.user.uid)&&!Store.suspending;
 }
-async function pushCats(){
-  if(Store.mode!=='db' || !Store.ready || offline()) return;
-  var rev=nextRev(M.cats.base), str=JSON.stringify(S.cats);
-  await Store.retry(function(){ return Store.db.doc(Store.base+'/_meta').set({ app:'Tebikae', categories:JSON.parse(str), rev:rev, dev:DEV }); });
-  M.cats.base=rev;
-  if(JSON.stringify(S.cats)===str) M.cats.dirty=false;
-  localSoon();
+function assertSession(s){if(!sessionValid(s))throw Error('同期アカウントまたはセッションが変更されました。')}
+function cloudURL(s,id){
+  assertSession(s);if(!s.project||typeof id!=='string'||!id||id.includes('/'))throw Error('同期先が不正です。');
+  return 'https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(s.project)+'/databases/(default)/documents/'+s.base.split('/').concat(id).map(encodeURIComponent).join('/');
 }
-async function conditionalDelete(id,token,user,base){
+function firestoreValue(v){
+  if(!v||typeof v!=='object')throw Error('同期データ形式が不正です。');
+  if('stringValue'in v)return v.stringValue;
+  if('integerValue'in v)return Number(v.integerValue);
+  if('doubleValue'in v)return Number(v.doubleValue);
+  if('booleanValue'in v)return v.booleanValue;
+  if('nullValue'in v)return null;
+  if('mapValue'in v)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(function(e){return [e[0],firestoreValue(e[1])]}));
+  if('arrayValue'in v)return (v.arrayValue.values||[]).map(firestoreValue);
+  throw Error('未対応の同期データ形式です。');
+}
+function decodeRestDoc(raw){
+  var f=raw&&raw.fields;if(!f)throw Error('同期データを取得できません。');
+  var v=Object.fromEntries(Object.entries(f).map(function(e){return [e[0],firestoreValue(e[1])]}));
+  if(typeof v.j==='string'){var j=BAK.parse(v.j);if(v.rev!=null&&+v.rev!==+j.rev)throw Error('同期版の識別情報が一致しません。');return j}
+  return v;
+}
+function validateCloud(id,v){
+  if(!BAK.obj(v)||(v.app&&v.app!=='Tebikae')||!Number.isSafeInteger(+(v.rev||0))||+(v.rev||0)<0)throw Error('同期データの版情報が不正です。');
+  if(id==='_meta'){if(!Array.isArray(v.categories))throw Error('カテゴリ同期データが不正です。');backupCats(v.categories);}
+  else{if(!Array.isArray(v.items))throw Error('メモ同期データが不正です。');backupMemo({...v,id:id});}
+  return v;
+}
+function fingerprint(v){return BAK.hash(BAK.canonical(v))}
+async function cloudRequest(s,id,method,condition,doc){
+  var url=cloudURL(s,id)+(condition?'?'+condition:''),token=await withTimeout(s.user.getIdToken());assertSession(s);
+  var c=new AbortController(),timer=setTimeout(function(){c.abort()},20000);
+  try{
+    var opt={method:method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:c.signal};
+    if(doc){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify({fields:{j:{stringValue:JSON.stringify(doc)},rev:{integerValue:String(doc.rev)},dev:{stringValue:doc.dev},t:{integerValue:String(Date.now())}}});}
+    assertSession(s);var r=await fetch(url,opt);assertSession(s);
+    if(method==='GET'&&r.status===404)return null;
+    if(!r.ok){var err=await r.json().catch(function(){return {}});assertSession(s);
+      var code=err.error&&err.error.status;
+      if(method==='PATCH'&&(['FAILED_PRECONDITION','ABORTED','ALREADY_EXISTS','NOT_FOUND'].includes(code)||r.status===409||r.status===412))return false;
+      throw Object.assign(Error('同期先の確認・保存に失敗しました（'+r.status+'）'),{code:r.status===403?'permission-denied':r.status===429?'resource-exhausted':r.status===400?'invalid-argument':'unavailable'});
+    }
+    var raw=await r.json();assertSession(s);
+    var v=validateCloud(id,decodeRestDoc(raw));
+    if(typeof raw.updateTime!=='string'||!raw.updateTime)throw Error('同期先の更新時刻を確認できません。');
+    var fp=await fingerprint(v);assertSession(s);return {doc:v,fp:fp,updateTime:raw.updateTime};
+  }finally{clearTimeout(timer)}
+}
+function readCloud(s,id){return cloudRequest(s,id,'GET')}
+function writeCloud(s,id,before,doc){
+  var condition=before?'currentDocument.updateTime='+encodeURIComponent(before.updateTime):'currentDocument.exists=false';
+  return cloudRequest(s,id,'PATCH',condition,doc);
+}
+function dataOnly(v){var d={...v};delete d.dev;delete d.rev;delete d.syncOp;return d}
+function normalizedDoc(id,v){
+  return id==='_meta'?{app:'Tebikae',categories:backupCats(v.categories)}:serialize(deserialize(id,v));
+}
+function currentDoc(id){return id==='_meta'?{app:'Tebikae',categories:BAK.clone(S.cats)}:serialize(S.memos.get(id))}
+function sameDoc(id,a,b){return BAK.canonical(normalizedDoc(id,a))===BAK.canonical(normalizedDoc(id,b))}
+function matchesBase(x,r){return r?!!x.fp&&x.fp===r.fp&&+x.base===+(r.doc.rev||0):!x.fp&&!(x.base>0)}
+async function matchesOperation(x,r){return !!(x.pending&&r&&r.doc.syncOp===x.pending.doc.syncOp&&r.fp===await fingerprint(x.pending.doc))}
+async function acknowledge(id,x,r,operation,s){
+  assertSession(s);
+  if((id==='_meta'?M.cats:M.memos[id])!==x)throw Error('同期対象が変更されました。');
+  var same=sameDoc(id,currentDoc(id),r.doc);
+  x.base=+(r.doc.rev||0);x.fp=r.fp;delete x.pending;
+  if(same&&(!operation||(x.seq||0)===(operation.seq||0)))x.dirty=false;
+  else x.dirty=true;
+  if(id==='_meta')delete x.conflict;else S.held.delete(id);
+  M.lastConfirmed=Date.now();await persistForSync();assertSession(s);
+  if(x.dirty)queue(id==='_meta'?'cats':'m:'+id,id==='_meta'?pushCats:function(){return pushMemo(id)},PUSH_DELAY);
+}
+async function pushRecord(id){
+  if(Store.mode!=='db'||!Store.ready||offline()||Store.suspending)return;
+  if(id!=='_meta'&&!S.memos.has(id))return;
+  var x=id==='_meta'?M.cats:mmeta(id),s=cloudSession();
+  if(id==='_meta'&&x.conflict)return;
+  if(id!=='_meta'&&S.held.has(id)&&id===S.cur&&editingCur())return;
+  if(!x.dirty&&!x.pending&&!S.held.has(id))return;
+  // This payload corresponds to a committed local state before the first await.
+  var frozen=currentDoc(id),seq=x.seq||0;
+  var r=await readCloud(s,id);assertSession(s);
+  if(await matchesOperation(x,r)){await acknowledge(id,x,r,x.pending,s);return;}
+  if(r&&sameDoc(id,currentDoc(id),r.doc)){
+    await acknowledge(id,x,r,null,s);return;
+  }
+  if(!matchesBase(x,r)){
+    // Legacy dirty data with no confirmed fingerprint is deliberately preserved
+    // as a conflict, not written based only on a timestamp.
+    if(id==='_meta')await applyRemoteCats(r&&r.doc,true,s,r);
+    else await applyRemoteMemo(id,r&&r.doc,true,s,r);
+    renderKeep();return;
+  }
+  if(id!=='_meta')S.held.delete(id);
+  if(!x.dirty&&!x.pending)return;
+  var op=x.pending;
+  if(!op){
+    var payload={...frozen,rev:nextRev(r?+r.doc.rev||0:0),dev:DEV,syncOp:BAK.random()};
+    op={seq:seq,doc:payload};x.pending=op;
+    await persistForSync();assertSession(s);
+  }
+  // Keep the original operation through timeouts/restarts. Only this operation
+  // may be retried until its result has been observed in a server read.
+  var result=await writeCloud(s,id,r,op.doc);assertSession(s);
+  if(result===false){
+    var fresh=await readCloud(s,id);assertSession(s);
+    if(await matchesOperation(x,fresh)){await acknowledge(id,x,fresh,op,s);return;}
+    if(matchesBase(x,fresh))throw Object.assign(Error('条件付き同期を再試行します。'),{code:'unavailable'});
+    if(id==='_meta')await applyRemoteCats(fresh&&fresh.doc,true,s,fresh);
+    else await applyRemoteMemo(id,fresh&&fresh.doc,true,s,fresh);
+    renderKeep();return;
+  }
+  if(!result||result.fp!==await fingerprint(op.doc))throw Error('同期結果を確認できません。');
+  await acknowledge(id,x,result,op,s);
+}
+async function pushMemo(id){return pushRecord(id)}
+async function pushCats(){return pushRecord('_meta')}
+
+async function conditionalDelete(id,token,user,base,strict){
   if(!user||!Store.projectId||base!=='users/'+user.uid+'/tebikae')throw new Error('同期アカウントを確認できません。');
   var url='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(Store.projectId)+'/databases/(default)/documents/'+base.split('/').concat(id).map(encodeURIComponent).join('/');
+  var session=cloudSession();if(session.user!==user||session.base!==base)throw Error('同期アカウントが変更されました。');
   var auth=await withTimeout(user.getIdToken()),headers={Authorization:'Bearer '+auth},controller=new AbortController(),timer=setTimeout(function(){controller.abort()},20000);
   try{
-    var r=await fetch(url,{method:'GET',headers:headers,cache:'no-store',signal:controller.signal});
+    assertSession(session);var r=await fetch(url,{method:'GET',headers:headers,cache:'no-store',signal:controller.signal});
     if(r.status===404)return 'alreadyAbsent';
     if(!r.ok)throw new Error('同期先の確認に失敗しました（'+r.status+'）');
     var doc=await r.json(),f=doc.fields||{},rev=Number(f.rev&&f.rev.integerValue||0);
-    if(!Number.isSafeInteger(rev)||!token.base||rev!==token.base||typeof doc.updateTime!=='string')return 'conflict';
-    if(Store.user!==user||Store.base!==base||M.deleted[id]!==token)throw new Error('同期状態が変更されました。');
+    if(!Number.isSafeInteger(rev)||!token.base||rev!==token.base||typeof doc.updateTime!=='string'||strict&&!token.fp)return 'conflict';
+    if(token.fp){var current=decodeRestDoc(doc);if(await fingerprint(current)!==token.fp)return 'conflict';}
+    assertSession(session);if(Store.user!==user||Store.base!==base||M.deleted[id]!==token)throw new Error('同期状態が変更されました。');
     // Firestore checks last update time atomically at deletion; no read/delete race.
     var del=await fetch(url+'?currentDocument.updateTime='+encodeURIComponent(doc.updateTime),{method:'DELETE',headers:headers,signal:controller.signal});
     if(del.ok||del.status===404)return 'deleted';
@@ -1567,9 +1701,9 @@ async function conditionalDelete(id,token,user,base){
 }
 async function pushDelete(id){
   if(Store.mode!=='db'||!Store.ready||offline()||!M.deleted[id])return;
-  var token=M.deleted[id],base=Store.base,user=Store.user,result=await conditionalDelete(id,token,user,base);
-  if(Store.base!==base||M.deleted[id]!==token)return;
-  delete M.deleted[id];localSoon();
+  var token=M.deleted[id],base=Store.base,user=Store.user,session=cloudSession(),result=await conditionalDelete(id,token,user,base,true);
+  assertSession(session);if(Store.base!==base||M.deleted[id]!==token)return;
+  delete M.deleted[id];M.lastConfirmed=Date.now();await persistForSync();
   if(result==='conflict'){
     toast('別の端末の変更または不明な同期状態があるため、同期先は削除しません。削除した版はゴミ箱に残ります。',null,null,9000);
     await reconnectRemote();
@@ -1587,27 +1721,54 @@ function editingCur(){ var a=document.activeElement; return isEd(a) && $('memoCo
 
 /* 別の端末から届いたメモ。この端末でも書き換えていたときは、届いた版を元のメモにし、
    この端末で書いた版は「（iPhoneで書いた版）」などの別のメモとして残す（Kousei・Hongakiと同じ） */
-async function applyRemoteMemo(id,v){
-  var x=mmeta(id),rv=+v.rev||0,loc=S.memos.get(id);
-  if(loc&&rv<=(x.base||0))return false;
-  if(loc&&id===S.cur&&editingCur()){S.held.set(id,v);return false;}
-  if(!loc){ S.retired=S.retired.filter(function(k){return k!==id});S.memos.set(id,deserialize(id,v));x.base=rv;x.dirty=false;localSoon();return true; }
+async function applyRemoteMemo(id,v,fromSync,session,confirmed){
+  var s=session||cloudSession();assertSession(s);
+  if(M.deleted[id])return false;
+  var x=mmeta(id),loc=S.memos.get(id),r=confirmed;
+  if(r===undefined){
+    validateCloud(id,v);var fp=await fingerprint(v);assertSession(s);r={doc:v,fp:fp};
+    // A queued old snapshot can arrive after our own write. In ambiguous cases
+    // compare the current server document before replacing anything.
+    if((loc&&(x.pending||(+v.rev||0)<=(x.base||0)&&x.fp!==fp))||(!loc&&S.trash.some(function(t){return t.doc===id}))){
+      r=await readCloud(s,id);assertSession(s);
+    }
+  }
+  if(r&&await matchesOperation(x,r)){await acknowledge(id,x,r,x.pending,s);return false;}
+  if(r&&loc&&matchesBase(x,r)){S.held.delete(id);return false;}
+  if(!r){
+    if(!loc||!x.fp&&!(x.base>0)){S.held.delete(id);return false;}
+    if(id===S.cur&&editingCur()){S.held.set(id,true);return false;}
+    await moveToTrash(loc,true,fromSync,s);return true;
+  }
+  v=r.doc;
+  if(loc&&sameDoc(id,currentDoc(id),v)){
+    await acknowledge(id,x,r,null,s);return false;
+  }
+  if(loc&&id===S.cur&&editingCur()){S.held.set(id,true);return false;}
+  if(!loc){
+    S.retired=S.retired.filter(function(k){return k!==id});S.memos.set(id,deserialize(id,v));
+    x.base=+v.rev||0;x.fp=r.fp;x.dirty=false;delete x.pending;
+    await persistForSync();assertSession(s);return true;
+  }
   await protect(async function(snap,before){
-    if(S.memos.get(id)!==loc)throw new Error('メモが変更されました。');
-    await verSave(loc,'remote',true);
-    var mine=null,cid=null;var meta=snap.meta.memos[id];
-    if(meta.dirty){
-      cid=uid();mine=deserialize(cid,serialize(loc));mine.title=(loc.title.trim()||'無題のメモ')+'（'+DEVICE()+'で書いた版）';mine.order=loc.order-0.5;mine.created=mine.updated=Date.now();
+    assertSession(s);
+    if(S.memos.get(id)!==loc)throw Error('メモが変更されました。');
+    await verSave(loc,'remote',true);assertSession(s);
+    var mine=null,cid=null,meta=snap.meta.memos[id];
+    if(meta.dirty||meta.pending){
+      cid=uid();mine=deserialize(cid,serialize(loc));mine.title=(loc.title.trim()||'無題のメモ')+'（競合版・'+DEVICE()+'）';mine.order=loc.order-0.5;mine.created=mine.updated=Date.now();
       snap.memos.push({...serialize(mine),id:cid});snap.meta.memos[cid]={base:0,dirty:true,seq:1};
     }
     var n=deserialize(id,v);
-    snap.memos=snap.memos.map(function(d){return d.id===id?{...serialize(n),id:id}:d});meta.base=rv;meta.dirty=false;
+    snap.memos=snap.memos.map(function(d){return d.id===id?{...serialize(n),id:id}:d});
+    meta.base=+v.rev||0;meta.fp=r.fp;meta.dirty=false;delete meta.pending;
+    snap.meta.lastConfirmed=Date.now();assertSession(s);
     await commitProtected(snap,before,function(){
-      S.held.delete(id);cancelJob('m:'+id);S.memos.set(id,n);M.memos[id]=meta;H.delete(id);
-      if(mine){S.memos.set(cid,mine);M.memos[cid]=snap.meta.memos[cid];toast('別の端末の変更を読み込みました。この端末の編集は別のメモとして残しました。','見る',function(){openMemo(cid)})}
+      S.held.delete(id);cancelJob('m:'+id);S.memos.set(id,n);M.memos[id]=meta;M.lastConfirmed=snap.meta.lastConfirmed;H.delete(id);
+      if(mine){S.memos.set(cid,mine);M.memos[cid]=snap.meta.memos[cid];toast('別の端末の変更を読み込みました。この端末の編集は競合版として残しました。','見る',function(){openMemo(cid)})}
       else warnCut(loc,v);
     });
-  });
+  },fromSync);
   return true;
 }
 
@@ -1616,69 +1777,116 @@ function warnCut(loc, v){
   var a=memoText(loc).length, b=memoText(deserialize('x', v)).length;
   if(a>=200 && b<a*0.7) setTimeout(function(){ toast('別の端末の変更で「'+short(loc.title||'無題のメモ')+'」の中身が大きく減りました。誤りなら、メモの「以前の版」から戻せます', null, null, 9000); }, 400);
 }
-async function removeRemoteMemo(id){
+async function removeRemoteMemo(id,session){
   if(M.deleted[id]||!S.memos.has(id))return false;
-  var loc=S.memos.get(id);
-  await moveToTrash(loc,true);
+  var s=session||cloudSession(),r=await readCloud(s,id);assertSession(s);
+  return applyRemoteMemo(id,r&&r.doc,true,s,r);
+}
+async function applyRemoteCats(v,fromSync,session,confirmed){
+  var s=session||cloudSession(),x=M.cats,r=confirmed;assertSession(s);
+  if(r===undefined){
+    validateCloud('_meta',v);var fp=await fingerprint(v);assertSession(s);r={doc:v,fp:fp};
+    if(x.pending||(+v.rev||0)<=(x.base||0)&&x.fp!==fp){r=await readCloud(s,'_meta');assertSession(s);}
+  }
+  if(r&&await matchesOperation(x,r)){await acknowledge('_meta',x,r,x.pending,s);return false;}
+  if(matchesBase(x,r)&&!x.conflict)return false;
+  if(x.conflict&&x.conflict.fp===(r?r.fp:null))return false;
+  if(r&&sameDoc('_meta',currentDoc('_meta'),r.doc)){
+    await acknowledge('_meta',x,r,null,s);return false;
+  }
+  var list=r?backupCats(r.doc.categories):[];
+  await protect(async function(snap,before){
+    assertSession(s);var m=snap.meta.cats;
+    if(m.dirty||m.pending||m.conflict){
+      // Keep the working local categories and exact competing server list.
+      // Never merge different same-ID names or reassign memo references silently.
+      m.conflict={fp:r?r.fp:null,base:r?+r.doc.rev||0:0,remote:BAK.clone(list)};
+      delete m.pending;m.dirty=true;
+    }else{
+      snap.cats=list;m.base=r?+r.doc.rev||0:0;m.fp=r?r.fp:null;m.dirty=false;delete m.pending;
+    }
+    snap.meta.lastConfirmed=Date.now();assertSession(s);
+    await commitProtected(snap,before,function(){
+      S.cats=snap.cats;M.cats=m;M.lastConfirmed=snap.meta.lastConfirmed;
+      cancelJob('cats');
+      if(!ov.hidden&&sheet.querySelector('.clist'))closeSheet();
+      if(m.conflict){closeSheet();toast('カテゴリの競合を検出しました。設定の「同期」から両方の版を確認できます。',null,null,9000);}
+    });
+  },fromSync);
   return true;
 }
-
-function applyRemoteCats(v){
-  var rv=+v.rev||0; if(rv<=(M.cats.base||0)) return false;
-  var list=cleanCats(v.categories);
-  if(M.cats.dirty){
-    /* 両方で変えていたときは、この端末の並びを生かし、向こうにしかないカテゴリを後ろに足す */
-    var have=new Set(S.cats.map(function(c){ return c.id; }));
-    list.forEach(function(c){ if(!have.has(c.id)) S.cats.push(c); });
-    M.cats.base=rv; queue('cats', pushCats, 1000);
-  } else {
-    var byId=new Map(S.cats.map(function(c){ return [c.id, c]; }));
-    S.cats=list.map(function(c){ var o=byId.get(c.id); if(o){ o.name=c.name; return o; } return c; });
-    M.cats.base=rv;
-  }
-  localSoon(); return true;
+function showCategoryConflict(){
+  if(ownerLocked()||!M.cats.conflict)return;
+  openSheet(function(s){
+    var c=M.cats.conflict;s.append(el('h2',null,'カテゴリの競合'),el('p',null,'端末とクラウドのカテゴリに異なる変更があります。両方の一覧は解決時にメモとして保存します。採用する版を選んでください。採用しないカテゴリへの参照は残り、該当メモは未分類として表示されます。'));
+    function lines(a){return a.length?a.map(function(x){return x.name||'無題'}).join('／'):'（なし）'}
+    s.append(el('h3',null,'端末の版'),el('p',null,lines(S.cats)),el('h3',null,'クラウドの版'),el('p',null,lines(c.remote)),lst(li('端末の版を採用して同期',null,false,function(){resolveCategoryConflict(true)}),li('クラウドの版を採用',null,false,function(){resolveCategoryConflict(false)})));
+    closeRow(s);
+  });
 }
-async function handleRemote(type,d){
+async function resolveCategoryConflict(local){
+  if(!M.cats.conflict||ownerLocked())return;
+  if(!confirm(local?'端末版を採用します。クラウド版の一覧も別メモに保存します。':'クラウド版を採用します。端末版の一覧も別メモに保存します。'))return;
+  try{
+    await protect(async function(snap,before){
+      var m=snap.meta.cats,c=m.conflict;if(!c)throw Error('競合状態が変わりました。');
+      var n=newMemo('カテゴリ設定（競合版）','');
+      n.body='端末の版:\n'+JSON.stringify(snap.cats,null,2)+'\n\nクラウドの版:\n'+JSON.stringify(c.remote,null,2);
+      snap.memos.push({...serialize(n),id:n.id});snap.meta.memos[n.id]={base:0,dirty:true,seq:1};
+      if(!local)snap.cats=BAK.clone(c.remote);
+      m.base=c.base;m.fp=c.fp;m.dirty=!!local;m.seq=(m.seq||0)+1;delete m.conflict;delete m.pending;
+      await commitProtected(snap,before,function(){S.cats=snap.cats;M.cats=m;S.memos.set(n.id,n);M.memos[n.id]=snap.meta.memos[n.id];});
+    });closeSheet();render();toast('両方のカテゴリ設定を保存しました。');
+  }catch(e){protectionError(e);}
+}
+async function handleRemote(type,d,s){
+  if(d.pending)return false;
   if(d.id==='_meta'){
-    if(type==='removed')return false;
-    var cv=d.data();if(!cv||cv.dev===DEV)return false;
-    return applyRemoteCats(cv);
+    if(type==='removed'){var r=await readCloud(s,'_meta');return applyRemoteCats(r&&r.doc,true,s,r)}
+    var cv=d.data();return applyRemoteCats(cv,true,s);
   }
-  if(type==='removed')return removeRemoteMemo(d.id);
-  var v=d.data();if(!v||(v.dev===DEV&&S.memos.has(d.id))||M.deleted[d.id])return false;
-  return applyRemoteMemo(d.id,v);
+  if(M.deleted[d.id])return false;
+  if(type==='removed')return removeRemoteMemo(d.id,s);
+  return applyRemoteMemo(d.id,d.data(),true,s);
 }
-var remoteTail=Promise.resolve(), subscriptionGen=0;
+var remoteTail=Promise.resolve(),subscriptionGen=0;
 function subscribe(){
-  var myBase=Store.base,gen=++subscriptionGen;
-  Store.unsub=Store.db.collection(Store.base).onSnapshot(function(snap){
+  var s=cloudSession(),gen=++subscriptionGen;
+  function valid(){return sessionValid(s)&&gen===subscriptionGen}
+  function recover(e){
+    if(!valid())return;
+    lastError=e||{code:'unavailable'};Store.ready=false;paintStatus();
+    setTimeout(function(){if(valid())reconnectRemote()},RETRY_DELAY);
+  }
+  Store.unsub=Store.db.collection(s.base).onSnapshot(function(snap){
     remoteTail=remoteTail.then(async function(){
-      while(protectionBusy||BAK.runLocked.busy||inflight){if(Store.base!==myBase||gen!==subscriptionGen)return;await sleep(100)}
-      if(Store.mode!=='db'||Store.base!==myBase||gen!==subscriptionGen)return;
-      if(snap.fromCache)return; // cached/incomplete lists must not be treated as deletion
-      var first=!Store.ready,changed=false;
+      while(protectionBusy||BAK.runLocked.busy||inflight){if(!valid())return;await sleep(100)}
+      if(!valid()||snap.fromCache||snap.pending||snap.docs.some(function(d){return d.pending}))return;
+      remoteWorking++;paintStatus();
       try{
-        // The first server snapshot is authoritative, even when metadata-only after cache.
+        var first=!Store.ready,changed=false;
         var changes=first?snap.docs.map(function(doc){return {type:'added',doc:doc}}):snap.docChanges();
-        for(var ch of changes){if(Store.base!==myBase||gen!==subscriptionGen)return;if(await handleRemote(ch.type,ch.doc))changed=true;}
+        for(var ch of changes){if(!valid())return;if(await handleRemote(ch.type,ch.doc,s))changed=true;}
         if(first){
           var ids=new Set(snap.docs.map(function(x){return x.id}));
           for(var id of Array.from(S.memos.keys())){
-            if(ids.has(id))continue;
+            if(!valid())return;if(ids.has(id)||M.deleted[id])continue;
             var x=mmeta(id);
-            if(x.base>0){if(await removeRemoteMemo(id))changed=true;}else x.dirty=true;
+            if(x.base>0||x.fp){if(await removeRemoteMemo(id,s))changed=true;}else x.dirty=true;
           }
-          if(!ids.has('_meta')&&S.cats.length)M.cats.dirty=true;
-          Store.ready=true;localSoon();syncDirty();
+          if(!ids.has('_meta')){
+            if(M.cats.base>0||M.cats.fp||M.cats.conflict){var m=await readCloud(s,'_meta');if(await applyRemoteCats(m&&m.doc,true,s,m))changed=true;}
+            else if(S.cats.length)M.cats.dirty=true;
+          }
         }
-        if(changed||first)renderKeep();paintStatus();
-      }catch(e){
-        lastError=e;paintStatus();toast('同期前の端末保存ができないため、変更を保留しました。',null,null,9000);
-        // Replay a fresh confirmed snapshot instead of losing the failed docChange.
-        if(Store.base===myBase&&gen===subscriptionGen){Store.ready=false;setTimeout(function(){if(Store.base===myBase&&gen===subscriptionGen)reconnectRemote()},3000)}
-      }
-    }).catch(function(e){lastError=e;paintStatus()});
-  },function(err){lastError=err||{code:'unavailable'};paintStatus()});
+        if(!valid())return;
+        M.lastConfirmed=Date.now();await persistForSync();if(!valid())return;
+        Store.ready=true;lastError=null;
+        if(changed||first)renderKeep();if(first)syncDirty();
+      }catch(e){recover(e)}
+      finally{remoteWorking--;paintStatus();}
+    }).catch(recover);
+  },recover);
 }
 
 /* 書いている途中の欄を保ったまま描き直す */
@@ -1688,31 +1896,41 @@ function renderKeep(){
   render();
 }
 function anyDirty(){
-  return Object.keys(M.memos).some(function(k){ return M.memos[k].dirty && S.memos.has(k); }) || !!M.cats.dirty || Object.keys(M.deleted).length>0;
+  return Object.keys(M.memos).some(function(k){ return (M.memos[k].dirty||M.memos[k].pending) && S.memos.has(k); }) || !!(M.cats.dirty||M.cats.pending||M.cats.conflict) || Object.keys(M.deleted).length>0;
 }
 function syncDirty(){
-  if(Store.mode!=='db' || !Store.ready) return;
+  if(Store.mode!=='db' || !Store.ready || Store.suspending || offline()) return;
   Object.keys(M.deleted).forEach(function(id){ queue('del:'+id, function(){ return pushDelete(id); }, 0); });
-  Object.keys(M.memos).forEach(function(id){ if(M.memos[id].dirty && S.memos.has(id)) queue('m:'+id, function(){ return pushMemo(id); }, 0); });
-  if(M.cats.dirty) queue('cats', pushCats, 0);
+  Object.keys(M.memos).forEach(function(id){ if((M.memos[id].dirty||M.memos[id].pending) && S.memos.has(id)) queue('m:'+id, function(){ return pushMemo(id); }, 0); });
+  if((M.cats.dirty||M.cats.pending)&&!M.cats.conflict) queue('cats', pushCats, 0);
+  S.held.forEach(function(v,id){if(!editingCur()||id!==S.cur)queue('m:'+id,function(){return pushMemo(id)},0)});
 }
-window.addEventListener('online', function(){ lastError=null; paintStatus(); setTimeout(syncDirty, 500); });
+window.addEventListener('online', function(){ paintStatus(); if(Store.mode==='db'&&!Store.ready)reconnectRemote();else setTimeout(syncDirty,500); });
 window.addEventListener('offline', function(){ paintStatus(); });
 
 /* 状態の表示（Kousei・Hongakiと同じ文言） */
+function activeSyncError(){
+  for(var k of Object.keys(syncErrors)){
+    if(k==='cats'){if(M.cats.dirty&&!M.cats.conflict)return syncErrors[k];}
+    else if(k.startsWith('del:')){if(M.deleted[k.slice(4)])return syncErrors[k];}
+    else if(k.startsWith('m:')){var id=k.slice(2),x=M.memos[id];if(S.memos.has(id)&&(S.held.has(id)||x&&(x.dirty||x.pending)))return syncErrors[k];}
+  }
+  return null;
+}
 function statusInfo(){
   /* st：上部の帯の雲のアイコンの状態（done 同期済み／busy 接続中・同期中・同期待ち／off 同期なし・未ログイン・オフライン／err エラー） */
   var waiting=Store.mode==='db' && anyDirty();
   if(localError) return { text:'端末に保存できません', err:true, st:'err' };
   if(protectionBusy)return {text:'データを保護中…',err:false,st:'busy'};
   if(S.mode==='loading') return { text:'読み込み中…', err:false, st:'busy' };
-  if(editPending) return { text:'保存中…', err:false, st:'busy' };
+  if(editPending||savingCount||localTimer) return { text:'保存中…', err:false, st:'busy' };
   if(Store.mode==='pending') return { text:'端末に保存済み', err:false, st:'busy' };
   if(Store.mode!=='db') return { text:Store.signedOut() ? '端末に保存済み・未ログイン' : '端末に保存済み（同期なし）', err:false, st:'off' };
   if(offline()) return { text:waiting ? '端末に保存済み・同期待ち（オフライン）' : '端末に保存済み（オフライン）', err:false, st:'off' };
   if(!Store.ready) return lastError ? { text:'同期に失敗（再試行します）', err:true, st:'err' } : { text:'最新の版を確認中…', err:false, st:'busy' };
-  if(lastError) return { text:'同期に失敗（再試行します）', err:true, st:'err' };
-  if(inflight>0) return { text:'同期中…', err:false, st:'busy' };
+  if(lastError||activeSyncError()) return { text:'同期に失敗（再試行します）', err:true, st:'err' };
+  if(inflight>0||remoteWorking>0) return { text:'同期中…', err:false, st:'busy' };
+  if(M.cats.conflict||S.held.size)return {text:'競合の確認待ち',err:false,st:'busy'};
   if(waiting) return { text:'端末に保存済み・同期待ち', err:false, st:'busy' };
   return { text:'同期済み', err:false, st:'done' };
 }
@@ -1724,6 +1942,10 @@ function errorText(e){
   return '同期できませんでした（この端末には保存済み）。少しあとで、もう一度送ります。';
 }
 var lastErrToast=0, wasErr=false;
+function syncDetail(){
+  var n=Object.keys(M.memos).filter(function(id){return M.memos[id].dirty&&S.memos.has(id)}).length+Object.keys(M.deleted).length;
+  return '未同期メモ・削除：'+n+'件'+(M.cats.dirty?'、カテゴリあり':'')+'／最終確認：'+(M.lastConfirmed?new Date(M.lastConfirmed).toLocaleString('ja-JP'):'未確認')+'。履歴・ゴミ箱は端末のみ。';
+}
 function paintStatus(){
   var i=statusInfo(), s=$('status');
   if(s){ s.textContent=i.text; s.classList.toggle('bad', i.err); }
@@ -1884,7 +2106,7 @@ async function unpinVersion(id,x,remove){
 }
 
 /* A complete memo and its deletion metadata are in the same state record as live memos. */
-async function moveToTrash(m,remote){
+async function moveToTrash(m,remote,fromSync,session){
   return protect(async function(snap,before){
     if(!m||S.memos.get(m.id)!==m)throw new Error('メモが変更されました。');
     var id=m.id,meta=snap.meta.memos[id]||{},dat=serialize(m),key=uid();
@@ -1896,14 +2118,15 @@ async function moveToTrash(m,remote){
       var cid=uid();conflict=deserialize(cid,dat);conflict.title=(m.title||'無題のメモ')+'（この端末の編集・削除競合）';conflict.updated=Date.now();
       snap.memos.push({...serialize(conflict),id:cid});snap.meta.memos[cid]={base:0,dirty:true,seq:1};
     }
-    if(!remote&&(meta.base||Store.user))snap.meta.deleted[id]={base:meta.base||0,gen:key};
+    if(!remote&&(meta.base||Store.user))snap.meta.deleted[id]={base:meta.base||0,fp:meta.fp||null,gen:key};
+    if(session)assertSession(session);
     await commitProtected(snap,before,function(){
       S.trash.push(t);S.memos.delete(id);H.delete(id);S.held.delete(id);cancelJob('m:'+id);delete M.memos[id];M.deleted=snap.meta.deleted;
       if(conflict){S.memos.set(conflict.id,conflict);M.memos[conflict.id]=snap.meta.memos[conflict.id]}
       if(S.cur===id){S.cur=null;S.view='list';}
     });
     return t;
-  });
+  },fromSync);
 }
 function trashOwned(t){return !t.owner||t.owner==='local'||t.owner===historyOwner();}
 function trashExpiry(t){return Math.max(t.deletedAt+VER_DAYS*864e5,t.protectUntil||0);}
@@ -2047,7 +2270,9 @@ function syncSection(s){
     var stEl=box.querySelector('.syst');
     if(statusOnly && st===shape && stEl){
       if(!(syncBusy && st==='out')) stEl.textContent=(st==='in' ? '' : '今の状態：')+statusInfo().text;
-      var er=box.querySelector('.syer'); if(er){ var t=(Store.ready && lastError) ? errorText(lastError) : ''; er.textContent=t; er.hidden=!t; }
+      var er=box.querySelector('.syer');if(er){var e=lastError||activeSyncError(),t=e?errorText(e):'';er.textContent=t;er.hidden=!t;}
+      var detail=box.querySelector('.syncdetail');if(detail)detail.textContent=syncDetail();
+      if(st==='in'&&!!M.cats.conflict!==!!box.querySelector('.catconflict')){syncDraw(false);}
       return;
     }
     var keepMail=box.querySelector('#si-mail'), mv=keepMail ? keepMail.value : '';
@@ -2057,8 +2282,10 @@ function syncSection(s){
     if(st==='in'){
       var who=el('div','li wrap who'); who.append(el('span','lt', Store.user.email||'')); who.append(el('span','r syst', statusInfo().text));
       var out=li('ログアウト', null, false, signOutNow, 'dan'); out.disabled=syncBusy;
-      box.append(lst(who, out));
-      var er2=el('p','small syer'); var t2=(Store.ready && lastError) ? errorText(lastError) : ''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
+      box.append(lst(who,li('今すぐ同期',null,false,syncNow),out));
+      var detail=el('p','small syncdetail');detail.textContent=syncDetail();box.append(detail);
+      if(M.cats.conflict){var cc=lst(li('カテゴリの競合を確認',null,true,showCategoryConflict));cc.classList.add('catconflict');box.append(cc);}
+      var er2=el('p','small syer'); var e2=lastError||activeSyncError(),t2=e2?errorText(e2):''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
       return;
     }
     var f=el('div','sform');
@@ -2082,12 +2309,41 @@ function signInNow(){
   FB.signInWithEmailAndPassword(Store.auth, mail, pass).then(function(){ syncBusy=false; if(syncDraw) syncDraw(); toast('ログインしました'); },
     function(err){ syncBusy=false; if(syncDraw) syncDraw(); var m=$('si-mail'); if(m) m.value=mail; toast(authError(err)); });
 }
-function signOutNow(){
-  flushAll();
-  syncBusy=true; if(syncDraw) syncDraw();
-  FB.signOut(Store.auth).then(function(){ syncBusy=false; if(syncDraw) syncDraw(); toast('ログアウトしました。この端末のメモはそのまま残ります'); },
-    function(){ syncBusy=false; if(syncDraw) syncDraw(); toast('ログアウトできませんでした'); });
+
+async function signOutNow(){
+  if(syncBusy)return;
+  if(inflight||remoteWorking||protectionBusy||BAK.runLocked.busy){toast('同期・保存処理中です。少し待ってからログアウトしてください。');return;}
+  syncBusy=true;Store.suspending=true;if(syncDraw)syncDraw();
+  try{
+    if(!await ensureLocal())throw Error('端末に保存できません。先に編集中のデータを退避してください。');
+    if(anyDirty()&&!confirm('まだ同期されていない変更があります。この端末に保存したままログアウトしますか？'))return;
+    await FB.signOut(Store.auth);toast('ログアウトしました。元のアカウントで再ログインするとメモを再開できます。');
+  }catch(e){toast(e.message||'ログアウトできませんでした');}
+  finally{syncBusy=false;Store.suspending=false;if(syncDraw)syncDraw();syncDirty();}
 }
+async function syncNow(){
+  if(!await ensureLocal()){toast('端末保存が完了していません。同期を開始できません。');return;}
+  if(Store.mode!=='db'||offline()){toast('端末に保存しました。現在クラウド同期はできません。');return;}
+  if(!Store.ready){reconnectRemote();toast('最新の版を確認しています。状態表示をご確認ください。');return;}
+  syncDirty();toast(anyDirty()||S.held.size?'同期待ち・処理中です。状態表示をご確認ください。':'同期対象に未確認の変更はありません。');
+}
+async function rescueLocal(){
+  if(ownerLocked())return;
+  // A portable legacy JSON of the current in-memory documents; never claim it is
+  // the complete backup of history or of the server.
+  try{await saveFile('Tebikae-編集中データ退避-'+ymd(new Date())+'.json',JSON.stringify({app:'Tebikae',version:VERSION,categories:S.cats,memos:backupCurrent()},null,2),'application/json');toast('編集中のメモを退避しました。履歴・ゴミ箱は含みません。');}
+  catch(e){toast('退避ファイルを保存できませんでした。');}
+}
+function ownerLocked(){return !!M.uid&&(!Store.authKnown||!Store.user||Store.user.uid!==M.uid);}
+function updateOwnerLock(){
+  var locked=ownerLocked(),main=$('main'),notice=$('ownerLock');
+  if(!main||!notice)return;
+  main.style.display=locked?'none':'';main.inert=locked;notice.hidden=!locked;
+  $('bSearch').hidden=locked;$('q').disabled=locked;
+  if(locked){S.cur=null;S.view='list';closeSheet();}
+  else if(S.mode==='ready')render();
+}
+
 function resetPass(){
   var e=$('si-mail'), mail=e ? e.value.trim() : '';
   if(!mail){ toast('メールアドレスを入力してから押してください'); if(e) e.focus(); return; }
@@ -2096,6 +2352,7 @@ function resetPass(){
 
 /* ---------- 描画 ---------- */
 function render(){
+  if(ownerLocked())return;
   if(S.cur && !S.memos.has(S.cur)){ S.cur=null; S.view='list'; }
   app.dataset.view=S.view; renderSide(); renderTabs(); renderList(); renderMemo();
 }
@@ -2592,12 +2849,7 @@ document.addEventListener('selectionchange', function(){
 $('memoCol').addEventListener('focusout', function(){
   setTimeout(function(){
     if(editingCur() || !S.held.size) return;
-    var changed=false;
-    remoteTail=remoteTail.then(async function(){
-      if(protectionBusy||BAK.runLocked.busy||inflight)return;
-      for(var e of Array.from(S.held.entries())){try{if(await applyRemoteMemo(e[0],e[1]))changed=true}catch(err){protectionError(err)}}
-      if(changed)render();syncDirty();
-    });
+    syncDirty();
   }, 250);
 });
 function doTool(k){
@@ -2641,22 +2893,30 @@ rowsEl.addEventListener('click', function(e){
   else if(b.dataset.move) openMovePicker(b.dataset.move);
   else if(b.dataset.unarch){ var m=S.memos.get(b.dataset.unarch); if(m){ m.archived=false; touch(m); render(); toast('「'+short(m.title||'無題のメモ')+'」を一覧に戻しました'); } }
 });
-function leaveCurrent(){
-  var m=cur(); if(!m) return;
-  if(isBlank(m)){ S.memos.delete(m.id); H.delete(m.id); removeMemoDoc(m.id); }
-  flush();
+
+var navigationGen=0;
+async function leaveCurrent(){
+  if(!cur())return true;
+  // An empty memo may have been deliberately edited to empty. Never delete it implicitly.
+  if(!await ensureLocal()){toast('端末に保存できません。設定から編集中のデータを退避できます。');return false;}
+  flush();return true;
 }
-function openMemo(id, itemId){
-  if(!S.memos.has(id)) return;
-  var changedMemo=S.cur!==id;
-  if(changedMemo) leaveCurrent();
-  S.cur=id; S.view='memo'; var m=cur(); reindex(m);
+async function openMemo(id,itemId){
+  if(!S.memos.has(id)||ownerLocked())return;
+  var changedMemo=S.cur!==id,gen=++navigationGen;
+  if(changedMemo&&!await leaveCurrent())return;
+  if(gen!==navigationGen||ownerLocked()||!S.memos.has(id))return;
+  S.cur=id;S.view='memo';var m=cur();reindex(m);
   if(changedMemo){verSave(m,'open').then(function(x){if(x)verMark(id)})}
-  if(itemId && idx.has(itemId)){ var p=idx.get(itemId).parent; while(p && p.id){ p.c=false; var px=idx.get(p.id); p=px ? px.parent : null; } }
-  render(); mscroll.scrollTop=0;
-  if(itemId && isVisible(itemId)) focusItem(itemId, 0);
+  if(itemId && idx.has(itemId)){var p=idx.get(itemId).parent;while(p&&p.id){p.c=false;var px=idx.get(p.id);p=px?px.parent:null;}}
+  render();mscroll.scrollTop=0;
+  if(itemId&&isVisible(itemId))focusItem(itemId,0);
 }
-$('bBack').addEventListener('click', function(){ leaveCurrent(); S.cur=null; S.view='list'; showTools(false); render(); });
+$('bBack').addEventListener('click',async function(){
+  var gen=++navigationGen;if(!await leaveCurrent()||gen!==navigationGen)return;
+  S.cur=null;S.view='list';showTools(false);render();
+});
+
 $('qform').addEventListener('submit', function(e){
   e.preventDefault();
   var inp=$('qin'), t=inp.value.trim(); if(!t || S.sel==='archive') return;
@@ -3109,13 +3369,14 @@ function copyText(m, msg){
 }
 
 /* 設定 */
-$('bSet').addEventListener('click', openSettings);
+$('bSet').addEventListener('click', openSettings);$('ownerLogin').addEventListener('click',openSettings);
 function openSettings(){
   openSheet(function(s){
     s.classList.add('panel');
     function group(title){ var g=el('div','pgroup'); g.append(el('h3',null,title)); s.append(g); return g; }
     function row(){ var r=el('div','pbtns'); for(var i=0;i<arguments.length;i++) r.append(arguments[i]); return r; }
     var hd=el('div','phead'); hd.append(el('h2',null,'設定')); s.append(hd); closeX(s);
+    if(ownerLocked()){syncSection(group('同期'));s.append(el('p','foot','Version '+VERSION));return;}
     var g=group('カテゴリ');
     g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); })));
     g=group('配色');
@@ -3124,7 +3385,7 @@ function openSettings(){
     var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
     g.append(lst(li('バックアップを保存', 'Tebikae-backup-日付.zip', false, function(){ exportBackup(msg); }, 'wrap'),
                  li('バックアップから読み込む', null, false, function(){ $('fileIn').value=''; $('fileIn').click(); }),
-                 li('ゴミ箱', null, true, openDeleted)));
+                 li('ゴミ箱', null, true, openDeleted),li('編集中のメモを緊急退避',null,false,rescueLocal)));
     g.append(msg);
     g=group('同期');
     syncSection(g);
@@ -3163,9 +3424,9 @@ function backupCompare(x){return BAK.strip(x,['id','updated','created','app','v'
 function backupSuffix(x){x.title=(x.title||'')+'（バックアップ）';}
 function backupCurrent(){return Array.from(S.memos.values()).map(function(m){var x=serialize(m);x.id=m.id;return x;});}
 async function exportBackup(msg){
-  msg.textContent='バックアップを準備中…';
+  if(ownerLocked())return;msg.textContent='バックアップを準備中…';
   try{
-    if(protectionBusy)BAK.fail('データを保護中です。少し待ってください。');
+    if(protectionBusy||remoteWorking||inflight)BAK.fail('データを保護中です。少し待ってください。');
     const pack=await BAK.runLocked(async function(){
       const snapshot=JSON.parse(stateStr()),warnings=[],all=await BAK.allHistory(verOpen);
       const hs=all&&all.filter(visibleVersion).map(function(x){var y={...x};delete y.owner;return y});
@@ -3180,7 +3441,7 @@ async function exportBackup(msg){
 }
 
 $('fileIn').addEventListener('change',async function(){
-  const f=this.files&&this.files[0];this.value='';if(!f)return;
+  const f=this.files&&this.files[0];this.value='';if(!f||ownerLocked())return;
   try{
     await BAK.runLocked(async function(){
       const parsed=await BAK.read(f,'Tebikae',[],VERSION),data=parsed.data,w=parsed.warnings;
@@ -3190,7 +3451,7 @@ $('fileIn').addEventListener('change',async function(){
       else if(parsed.legacy&&Array.isArray(data.notes)){
         memos=[];let i=0;for(const n of BAK.arr(data.notes,'旧ノート')){if(!BAK.obj(n))BAK.fail('旧ノートが不正です。');let source='legacy-'+(await BAK.hash(BAK.canonical([i++,n]))).slice(0,32);memos.push(backupMemo({id:source,title:n.title,body:'',cat:'',created:n.created,hideDone:n.hideDone,items:n.items||[]}))}
       }else BAK.fail('メモがありません。');
-      if(protectionBusy||inflight)BAK.fail('同期・保存中です。少し待ってください。');
+      if(protectionBusy||inflight||remoteWorking)BAK.fail('同期・保存中です。少し待ってください。');
       const before=stateStr(),owner=Store.user&&Store.user.uid,cats=backupCats(data.categories),cp=await BAK.plan('Tebikae','category',cats,S.cats,x=>BAK.strip(x,['id']),x=>{x.name+='（バックアップ）'});
       for(const m of memos){if(m.cat){if(cp.mapping.has(m.cat))m.cat=cp.mapping.get(m.cat);else if(parsed.legacy){w.push('カテゴリ参照のないメモを未分類にします。');m.cat=''}else BAK.fail('カテゴリ参照が不正です。')}}
       const existing=backupCurrent().concat([...new Set(Object.keys(M.deleted).concat(S.trash.map(t=>t.doc),S.retired))].filter(id=>!S.memos.has(id)).map(id=>({id,deleted:true})));
@@ -3226,7 +3487,7 @@ $('fileIn').addEventListener('change',async function(){
       // The single state record includes all memos/categories and dirty flags.
       const snap=JSON.parse(before);snap.cats.push(...cp.add);snap.memos.push(...p.add);snap.trash.push(...trashAdd);
       for(const x of p.add)snap.meta.memos[x.id]={base:0,dirty:true,seq:1};
-      if(cp.add.length)snap.meta.cats.dirty=true;
+      if(cp.add.length){snap.meta.cats.dirty=true;snap.meta.cats.seq=(snap.meta.cats.seq||0)+1;}
       const undo=await BAK.stageHistory(hp);
       try{
         if(stateStr()!==before||(Store.user&&Store.user.uid)!==owner)BAK.fail('データが変更されました。');
@@ -3235,7 +3496,7 @@ $('fileIn').addEventListener('change',async function(){
       // No old record is removed; publish in-memory additions only after commit.
       for(const c of cp.add)S.cats.push(c);
       for(const x of p.add){S.memos.set(x.id,deserialize(x.id,x));M.memos[x.id]={base:0,dirty:true,seq:1}}
-      if(cp.add.length)M.cats.dirty=true;
+      if(cp.add.length){M.cats.dirty=true;M.cats.seq=(M.cats.seq||0)+1;}
       S.trash.push(...trashAdd);syncDirty();closeSheet();render();toast('メモ'+p.add.length+'件、ゴミ箱'+trashAdd.length+'件、履歴'+hp.add.length+'件を追加しました（重複'+p.skip.length+'件）');
     });
   }catch(e){toast('読み込めません：'+e.message);}
@@ -3244,7 +3505,7 @@ $('fileIn').addEventListener('change',async function(){
 
 /* ⌘Z・⇧⌘Z・⌘N */
 document.addEventListener('keydown', function(e){
-  var mod=e.metaKey||e.ctrlKey; if(!mod || e.isComposing) return;
+  if(ownerLocked())return;var mod=e.metaKey||e.ctrlKey; if(!mod || e.isComposing) return;
   var a=document.activeElement;
   if((e.key==='z'||e.key==='Z') && cur() && ov.hidden && a!==$('q') && a!==$('qin') && a!==$('qn')){ e.preventDefault(); e.stopPropagation(); if(e.shiftKey) redo(); else undo(); return; }
   if((e.key==='n'||e.key==='N') && !NARROW.matches && ov.hidden){ e.preventDefault(); if(S.sel==='archive') selectCat('inbox'); $('qin').focus(); }
@@ -3288,7 +3549,7 @@ loadLocal().then(async function(){
   S.mode='ready';
   initClock();
   if(S.sel!=='inbox' && S.sel!=='archive' && !S.cats.some(function(c){ return c.id===S.sel; })) S.sel='inbox';
-  render(); paintStatus();
+  updateOwnerLock();render();paintStatus();
   Store.init();
   setTimeout(verCleanup, 5000);
 });
