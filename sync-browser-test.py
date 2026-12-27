@@ -91,25 +91,62 @@ with sync_playwright() as p:
 
     # Timestamp is the full confirmation, not the legacy per-record timestamp.
     stamp=ev('T.last()');assert stamp>0 and ev('T.reloadStamp()')==stamp
-    ev('T.openSettings()')
-    assert page.get_by_role('heading',name='バックアップ',exact=True).is_visible()
-    assert page.get_by_role('heading',name='データ管理',exact=True).is_visible()
-    panel=page.locator('.common-settings')
-    assert round(panel.bounding_box()['width'])==420,panel.bounding_box()
+    # Actual toolbar and nested menu, using the production click path.
+    assert page.locator('.tsep').first.evaluate("e=>getComputedStyle(e).backgroundColor") in ('rgb(220, 224, 225)','rgb(44, 51, 53)')
+    gear=page.get_by_role('button',name='設定',exact=True)
+    assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
+    gear.click()
+    menu=page.get_by_role('menu',name='設定',exact=True)
+    menu.wait_for(state='visible')
+    assert not page.locator('.common-settings:visible').count()
+    assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
+    assert menu.locator('.wsm-label').all_text_contents()==['カテゴリの編集', '配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
+    menu.get_by_role('menuitem',name='配色',exact=True).click()
+    sub=page.get_by_role('menu',name='配色',exact=True)
+    assert sub.get_by_role('menuitemradio',name='端末に合わせる',exact=True).is_visible()
+    assert sub.get_by_role('menuitemradio',name='端末に合わせる',exact=True).get_attribute('aria-checked')=='true'
+    page.keyboard.press('Escape')
+    assert not sub.is_visible() and menu.is_visible()
+    menu.get_by_role('menuitem',name='バックアップ',exact=True).click()
+    sub=page.get_by_role('menu',name='バックアップ',exact=True)
+    assert sub.get_by_role('menuitem',name='バックアップを保存',exact=True).is_visible()
+    assert sub.get_by_role('menuitem',name='バックアップから読み込む',exact=True).is_visible()
+    page.keyboard.press('Escape')
+    menu.get_by_role('menuitem',name='データ管理',exact=True).click()
+    sub=page.get_by_role('menu',name='データ管理',exact=True)
+    assert sub.get_by_role('menuitem',name='ゴミ箱',exact=True).is_visible()
+    assert sub.get_by_role('menuitem',name='編集中のメモを緊急退避',exact=True).is_visible()
+    page.keyboard.press('Escape')
+    menu.get_by_role('menuitem',name='ヘルプ',exact=True).click()
+    help_table=page.locator('.common-help-table')
+    help_table.wait_for(state='visible')
+    assert '設定からZIP形式' in help_table.inner_text()
+    assert page.locator('.common-help-version').is_visible()
+    assert not menu.is_visible()
     size=page.viewport_size
+    page.set_viewport_size({'width':375,'height':800})
+    assert help_table.evaluate("t=>t.scrollWidth<=t.clientWidth+1 && t.querySelector('th').getBoundingClientRect().width>75 && t.querySelector('td').getBoundingClientRect().width>140")
+    page.set_viewport_size(size)
+    page.get_by_role('button',name='閉じる',exact=True).click()
+    assert menu.is_visible() and not help_table.is_visible()
+    menu.get_by_role('menuitem',name='同期',exact=True).click()
+    panel=page.locator('.common-settings:visible')
+    panel.wait_for(state='visible')
+    assert page.get_by_role('heading',name='同期',exact=True).is_visible()
+    assert not menu.is_visible()
+    assert not page.get_by_role('heading',name='バックアップ',exact=True).is_visible()
+    assert round(panel.bounding_box()['width'])==420,panel.bounding_box()
     page.set_viewport_size({'width':375,'height':800})
     bounds=panel.bounding_box()
     assert bounds and bounds['x']>=0 and bounds['x']+bounds['width']<=375 and 300<bounds['width']<420,bounds
     page.set_viewport_size(size)
-    box=page.locator('.common-settings .cm-box').first
+    page.get_by_role('button',name='閉じる',exact=True).click()
+    assert menu.is_visible() and not panel.is_visible()
+    menu.get_by_role('menuitem',name='同期',exact=True).click()
+    panel.wait_for(state='visible')
+    box=panel.locator('.cm-box:visible').first
     assert box.evaluate("e=>getComputedStyle(e).borderLeftWidth")=='0px'
     assert box.evaluate("e=>getComputedStyle(e).borderRightWidth")=='0px'
-    page.get_by_role('button',name='ヘルプ',exact=True).click()
-    assert page.locator('.common-help-table').is_visible()
-    assert '設定からZIP形式' in page.locator('.common-help-table').inner_text()
-    page.get_by_role('button',name='閉じる',exact=True).click()
-    assert page.get_by_role('heading',name='設定',exact=True).is_visible()
-    assert not page.locator('.common-help-table').is_visible()
     assert page.locator('#sync-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#sync-last').inner_text())
     assert not page.locator('#sync-pending').is_visible() and not page.locator('#sync-receive').is_visible()
     assert ev('T.detailFixture(1,false)')=={'pending':True,'receive':False}
