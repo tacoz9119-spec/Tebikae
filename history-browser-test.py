@@ -164,4 +164,54 @@ with sync_playwright() as p:
     stale.close()
     assert not errors and not e2,(errors,e2)
     print('PASS legacy migration, retention/pin, history/state failure, trash/reload/restore, remote conflict, expiry/purge, conditional delete, ZIP+dedup',flush=True)
-    b.close();c.close();browser.close()
+    b.close();c.close()
+    # A real multi-item trash list at desktop and phone widths, with row-local actions.
+    c,page,errors,dialogs=fresh()
+    names=['一番目の原稿','二番目の原稿','三番目の原稿：'+('長い題名の確認' * 12)]
+    ids=['trash-a','trash-b','trash-c']
+    for ident,name in zip(ids,names):
+        js(page,'x=>T.seed(x[0],x[1])',[ident,name])
+        js(page,'id=>T.move(id,false)',ident)
+    trashdata=lambda:state(page)['trash']
+    assert {r['doc'] for r in trashdata()}==set(ids)
+    for width,height in [(1280,900),(390,844)]:
+        page.set_viewport_size({'width':width,'height':height})
+        js(page,'T.openTrash()')
+        dialog=page.locator('.sheet.writing-history-panel')
+        dialog.wait_for(state='visible')
+        rows=dialog.locator('.trash-row')
+        assert rows.count()==3
+        assert dialog.get_by_role('heading',name='ゴミ箱',exact=True).evaluate("e=>e.spellcheck===false&&!e.isContentEditable")
+        geometries=[]
+        for row in rows.all():
+            info=row.locator('.trash-info');actions=row.locator('.history-v2-actions');h3=info.locator('h3')
+            assert h3.evaluate("e=>[getComputedStyle(e).borderBottomWidth,e.spellcheck]")==['0px',False]
+            assert row.evaluate("r=>r.scrollWidth<=r.clientWidth+1")
+            assert actions.get_by_role('button',name='復元',exact=True).get_attribute('aria-describedby')==h3.get_attribute('id')
+            assert actions.get_by_role('button',name='完全削除',exact=True).get_attribute('aria-describedby')==h3.get_attribute('id')
+            rb,ib,ab=row.bounding_box(),info.bounding_box(),actions.bounding_box()
+            assert ab['x']>=rb['x']-1 and ab['x']+ab['width']<=rb['x']+rb['width']+1
+            if width>560:
+                assert ab['x']>=ib['x']+ib['width']-1 and abs((ab['y']+ab['height']/2)-(ib['y']+ib['height']/2))<=2
+            else:
+                assert ab['y']>=ib['y']+ib['height']-1 and ab['y']+ab['height']<=rb['y']+rb['height']+1
+            geometries.append(rb)
+        assert all(y['y']>=x['y']+x['height']-1 for x,y in zip(geometries,geometries[1:]))
+        dialog.get_by_role('button',name='閉じる',exact=True).click()
+        dialog.wait_for(state='hidden')
+    page.set_viewport_size({'width':1280,'height':900})
+    js(page,'T.openTrash()');dialog.wait_for(state='visible')
+    def item(name):return dialog.locator('.trash-row').filter(has=page.get_by_role('heading',name=name,exact=True))
+    item(names[1]).get_by_role('button',name='復元',exact=True).click()
+    page.wait_for_function("T.state().trash.length===2")
+    assert {r['doc'] for r in trashdata()}=={ids[0],ids[2]}
+    if not dialog.is_visible():js(page,'T.openTrash()')
+    dialog.wait_for(state='visible')
+    item(names[2]).get_by_role('button',name='完全削除',exact=True).click()
+    page.wait_for_function("T.state().trash.length===1")
+    assert {r['doc'] for r in trashdata()}=={ids[0]}
+    assert any('「'+names[2]+'」を完全削除しますか？' in d for d in dialogs),dialogs
+    assert not errors,errors
+    print('PASS: multi-row trash geometry, mobile stacking, named confirmation and exact restore/purge target',flush=True)
+    c.close();browser.close()
+
