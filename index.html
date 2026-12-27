@@ -1043,6 +1043,42 @@ body.nosel{-webkit-user-select:none;user-select:none}
   .mcol{max-width:clamp(720px, calc(720px + (100vw - 1300px) * 0.2), 800px)}
 }
 </style>
+<style id="common-management-style">
+.common-settings{--cm-line:var(--line,var(--edge,#8885));--cm-fg:var(--fg,var(--ink,CanvasText));--cm-muted:var(--muted,GrayText);--cm-surface:var(--surface,var(--paper,Canvas));--cm-danger:var(--danger,var(--accent,#b3261e))}
+.common-settings .cm-group{margin:0 0 20px}
+/* スクロール領域の中で設定グループやヘルプ行を圧縮しない */
+.sheet.common-settings>*,.sheet.common-settings .cm-group>*,.sheet.panel:has(>.common-help-table)>*{flex-shrink:0}
+.common-settings .cm-group>h3{font:400 13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--cm-muted);margin:0 0 6px;padding:0;text-align:left}
+.common-settings .cm-box{display:block;border:1px solid var(--cm-line);border-radius:8px;background:var(--cm-surface);overflow:hidden;margin:0;padding:0}
+.common-settings .cm-box>.cm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;box-sizing:border-box;padding:9px 12px;margin:0;border:0;border-bottom:1px solid var(--cm-line);border-radius:0;background:transparent;color:var(--cm-fg);text-align:left;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+.common-settings .cm-box>.cm-row:last-child{border-bottom:0}
+.common-settings .cm-box>.cm-row[hidden],.common-settings [hidden]{display:none!important}
+.common-settings button.cm-row,.common-settings label.cm-row{cursor:pointer}
+.common-settings button.cm-row:hover,.common-settings label.cm-row:hover{background:color-mix(in srgb,var(--cm-fg) 5%,transparent)}
+.common-settings button.cm-row:disabled{opacity:.5;cursor:default}
+.common-settings .cm-row:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.common-settings .cm-value{color:var(--cm-muted);text-align:right;overflow-wrap:anywhere;min-width:0}
+.common-settings .cm-label{min-width:0;overflow-wrap:anywhere}
+.common-settings .cm-danger{color:var(--cm-danger)!important}
+.common-settings .cm-note{font:400 13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--cm-muted);margin:8px 0 0;overflow-wrap:anywhere}
+.common-help-table{width:100%;border-collapse:collapse;table-layout:fixed;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--fg,var(--ink,CanvasText))}
+.common-help-table th,.common-help-table td{padding:9px 0;vertical-align:top;text-align:left;border-bottom:1px solid var(--line,var(--edge,#8885));overflow-wrap:anywhere}
+.common-help-table th{font-weight:400;color:var(--muted,GrayText);width:34%;padding-right:12px}
+.common-help-table tr:last-child>*{border-bottom:0}
+@media(max-width:480px){.common-settings .cm-box>.cm-row{min-height:48px;font-size:16px}.common-help-table{font-size:14px}}
+
+.common-settings .cm-box>.cm-row::before,.common-settings .cm-box>.cm-row::after{content:none!important}
+.common-settings .cm-box>.cm-row:has(+ input[type=file]){border-bottom:0}
+.common-settings .sform .lst,.common-settings .sync-list,.common-settings .lgbox,.common-settings #syFields{border:1px solid var(--cm-line);border-radius:8px;background:var(--cm-surface);overflow:hidden;box-sizing:border-box;width:100%}
+.common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{height:44px!important;min-height:44px!important;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif!important}
+.common-settings .sform .lst>.fi,.common-settings .sync-list>.sf{min-height:44px!important}
+.common-settings .lglinks,.common-settings .linkish{margin-top:8px}
+.common-settings .lglinks button,.common-settings button.linkish{font-size:13px!important}
+.common-settings .cm-box>.cm-row .cm-label{flex:0 1 auto}
+.common-settings .cm-box>.cm-row .cm-value{flex:0 1 auto}
+#docsPanel .panel.common-settings,#scrim .dlg.common-settings{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box}
+@media(max-width:480px){.common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{font-size:16px!important;min-height:48px!important}}
+</style>
 </head>
 <body>
 <div class="app" id="app" data-view="list">
@@ -1143,7 +1179,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.2';
+var VERSION='1.63.3';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2323,9 +2359,9 @@ function syncSection(s){
       var who=el('div','li wrap who'); who.append(el('span','lt', Store.user.email||'')); who.append(el('span','r syst', statusInfo().text));
       var out=li('ログアウト', null, false, signOutNow, 'dan'); out.disabled=syncBusy;
       var now=li('今すぐ同期',null,false,syncNow);now.id='sync-now';
-      var rows=syncDetailRows();box.append(lst(who,...rows.children,now,out));paintSyncDetails(box);
-      var scope=el('p','small','同期対象：メモ・カテゴリ');scope.append(el('br'),document.createTextNode('端末のみ：履歴・ゴミ箱'));box.append(scope);
-      if(M.cats.conflict){var cc=lst(li('カテゴリの競合を確認',null,true,showCategoryConflict));cc.classList.add('catconflict');box.append(cc);}
+      var rows=syncDetailRows();box.append(lst(who,...rows.children,now,out));paintSyncDetails(box);styleCommonSettings(s);
+      var scope=el('p','small cm-note','同期対象：メモ・カテゴリ');scope.append(el('br'),document.createTextNode('端末のみ：履歴・ゴミ箱'));box.append(scope);
+      if(M.cats.conflict){var cc=lst(li('カテゴリの競合を確認',null,true,showCategoryConflict));cc.classList.add('catconflict');box.append(cc);styleCommonSettings(s);}
       var er2=el('p','small syer'); var e2=lastError||activeSyncError(),t2=e2?errorText(e2):''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
       return;
     }
@@ -2337,9 +2373,10 @@ function syncSection(s){
     /* 並びはKouseiと同じ：メールアドレス／パスワードとログイン／パスワードを忘れた場合 */
     var r1=el('div','li fi'), r2=el('div','li fi'); r1.append(mail); r2.append(pass, go);
     f.append(lst(r1, r2), rs); box.append(f);
-    box.append(el('p','small syst', syncBusy ? 'ログインしています…' : '今の状態：'+statusInfo().text));
+    box.append(el('p','small syst cm-note', syncBusy ? 'ログインしています…' : '今の状態：'+statusInfo().text));styleCommonSettings(s);
   };
   syncDraw();
+  styleCommonSettings(s);
 }
 function signInNow(){
   var mi=$('si-mail'), pi=$('si-pass'); if(!mi || !pi) return;
@@ -3372,7 +3409,7 @@ $('bMenu').addEventListener('click', function(){
   var m=cur(); if(!m) return; var hasItems=countItems(m.root)>0;
   openSheet(function(s){
     s.append(el('h2',null, m.title.trim()||'無題のメモ'));
-    var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
+    var msg=el('p','msg cm-note'); msg.setAttribute('aria-live','polite');
     s.append(lst(li('カテゴリを移す', catName(memoCat(m)), true, function(){ openMovePicker(m.id); })));
     if(hasItems) s.append(lst(
       li('すべて開く', null, false, function(){ closeSheet(); setAll(false); }),
@@ -3427,27 +3464,34 @@ function copyText(m, msg){
 $('bSet').addEventListener('click', openSettings);$('ownerLogin').addEventListener('click',openSettings);
 function openSettings(){
   openSheet(function(s){
-    s.classList.add('panel');
-    function group(title){ var g=el('div','pgroup'); g.append(el('h3',null,title)); s.append(g); return g; }
+    s.classList.add('panel','common-settings');
+    function group(title){ var g=el('div','pgroup cm-group'); g.append(el('h3',null,title)); s.append(g); return g; }
     function row(){ var r=el('div','pbtns'); for(var i=0;i<arguments.length;i++) r.append(arguments[i]); return r; }
     var hd=el('div','phead'); hd.append(el('h2',null,'設定')); s.append(hd); closeX(s);
-    if(ownerLocked()){syncSection(group('同期'));s.append(el('p','foot','Version '+VERSION));return;}
+    if(ownerLocked()){syncSection(group('同期'));styleCommonSettings(s);s.append(el('p','foot','Version '+VERSION));return;}
     var g=group('カテゴリ');
     g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); })));
     g=group('配色');
     g.append(segOf([['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']], pref('theme')||'auto', function(v){ pref('theme', v); applyTheme(); }));
     g=group('バックアップ');
-    var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
+    var msg=el('p','msg cm-note'); msg.setAttribute('aria-live','polite');
     g.append(lst(li('バックアップを保存', null, false, function(){ exportBackup(msg); }),
-                 li('バックアップから読み込む', null, false, function(){ $('fileIn').value=''; $('fileIn').click(); }),
-                 li('ゴミ箱', null, true, openDeleted),li('編集中のメモを緊急退避',null,false,rescueLocal)));
+                 li('バックアップから読み込む', null, false, function(){ $('fileIn').value=''; $('fileIn').click(); })));
     g.append(msg);
+    g=group('データ管理');
+    g.append(lst(li('ゴミ箱', null, true, openDeleted),li('編集中のメモを緊急退避',null,false,rescueLocal)));
     g=group('同期');
     syncSection(g);
+    s.append(lst(li('ヘルプ',null,true,openHelp)));
     s.append(el('p','foot','Version '+VERSION));
+    styleCommonSettings(s);
   });
   if(!NARROW.matches){ sheet.setAttribute('tabindex','-1'); sheet.focus({ preventScroll:true }); }
 }
+function styleCommonSettings(s){
+  s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
+}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s);s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
@@ -3491,8 +3535,8 @@ async function exportBackup(msg){
       return BAK.pack('Tebikae',VERSION,data,hs||[],{},warnings,{documents:true,categories:true,history:'端末のみ',deleted:'この端末のゴミ箱・旧履歴',fixed:'名前付き固定版',settings:'端末固有設定は対象外'});
     });
     if(!confirm(BAK.exportNotice(pack.manifest))){msg.textContent='';return;}
-    await saveFile(BAK.filename('Tebikae'),pack.blob,'application/zip');msg.textContent='バックアップを保存しました。';
-  }catch(e){msg.textContent=e.code==='declined'?'':('バックアップを保存できません：'+e.message);}
+    await saveFile(BAK.filename('Tebikae'),pack.blob,'application/zip');msg.textContent='';toast('バックアップを保存しました。');
+  }catch(e){msg.textContent='';if(e.code!=='declined')toast('バックアップを保存できません：'+e.message);}
 }
 
 $('fileIn').addEventListener('change',async function(){
