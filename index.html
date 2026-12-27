@@ -1071,9 +1071,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{font-size:14px}
 .common-settings .lglinks,.common-settings .linkish{margin-top:4px}
 .common-settings .lglinks button,.common-settings button.linkish{font-size:12px!important}
-.sheet.panel.common-settings,:root .modal.settings.common-settings{gap:16px}
+.sheet.panel.common-settings,:root .modal.settings.common-settings{width:min(420px,100%);max-width:420px;box-sizing:border-box;gap:16px}
 .sheet.common-settings>*,.sheet.common-settings .cm-group>*,.panel.common-settings>*,.dlg.common-settings>*,.sheet.panel:has(>.common-help-table)>*{flex-shrink:0}
-#docsPanel .panel.common-settings,#scrim .dlg.common-settings{--cm-row-height:32px;--cm-row-pad:8px;width:min(360px,100%);gap:16px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;box-sizing:border-box}
+#docsPanel .panel.common-settings,#scrim .dlg.common-settings{--cm-row-height:32px;--cm-row-pad:8px;width:min(420px,100%);max-width:420px;gap:16px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;box-sizing:border-box}
 #docsPanel .panel.common-settings .pgroup,#scrim .dlg.common-settings .pgroup{gap:0}
 .common-help-table{width:100%;border-collapse:collapse;table-layout:fixed;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--fg,var(--ink,CanvasText))}
 .common-help-table th,.common-help-table td{padding:9px 0;vertical-align:top;text-align:left;border-bottom:1px solid var(--hair,var(--rule-soft,var(--edge,#8884)));overflow-wrap:anywhere}
@@ -1183,7 +1183,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.4';
+var VERSION='1.63.5';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -3495,7 +3495,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s);s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,openSettings);s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
