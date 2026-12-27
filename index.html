@@ -1346,6 +1346,26 @@ function createWritingSettingsMenu(o){
 :root :is(.history-v2-dialog,.writing-history-panel) :is(.history-close,.xbtn) svg{width:16px;height:16px}
 :root :is(.history-v2-dialog,.writing-history-panel) button.writing-danger{color:var(--wu-danger)}
 :root :is(.history-v2-dialog,.writing-history-panel) .history-v2-preview{font-size:14px;color:var(--wu-text)}
+/* Trash items: title and date share one region with their own actions. */
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;
+  padding:10px 0;border:0;border-top:1px solid var(--wu-hair);background:transparent
+}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-info{min-width:0}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-info h3{
+  padding:0;border:0;margin:0;letter-spacing:normal;color:var(--wu-text);text-decoration:none
+}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-info p{margin:3px 0 0;padding:0;border:0}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-row .history-v2-actions{
+  margin:0;gap:8px;justify-self:end;align-self:center;justify-content:flex-end;max-width:100%
+}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-row .history-v2-actions button{white-space:nowrap}
+@media(max-width:560px){
+  :root :is(.history-v2-dialog,.writing-history-panel) .trash-row{grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 0}
+}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3){text-decoration:none}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::spelling-error{text-decoration:none}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::grammar-error{text-decoration:none}
 </style>
 </head>
 <body>
@@ -1447,7 +1467,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.9';
+var VERSION='1.63.10';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2563,18 +2583,19 @@ function openDeleted(showUnknown){
     var rows=S.trash.filter(trashOwned).sort(function(a,b){return b.deletedAt-a.deletedAt});
     openSheet(function(s){
       s.classList.add('writing-history-panel');s.spellcheck=false;
-      s.append(el('h2',null,'ゴミ箱'),el('p',null,'この端末に保存。保管期間は原則30日間。'));
+      var title=el('h2',null,'ゴミ箱');title.spellcheck=false;title.setAttribute('contenteditable','false');s.append(title,el('p',null,'この端末に保存。保管期間は原則30日間。'));
       if(!clockOkay())s.append(el('p',null,'端末の時刻に不確実な変化があるため、期限による自動整理を一時停止しています。'),lst(li('端末の時刻を確認する',null,false,confirmClock)));
       if(!rows.length)s.append(el('p',null,'ゴミ箱は空です。'));
-      rows.forEach(function(t){
+      rows.forEach(function(t,index){
         var days=Math.max(0,Math.ceil((trashExpiry(t)-Date.now())/864e5));
-        var group=el('section');
-        group.append(el('h3',null,t.body.title||'無題のメモ'),el('p',null,new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+days+'日'));
-        var acts=el('div','history-v2-actions');
-        acts.append(btn('復元',null,function(){restoreTrash(t.key)}),btn('完全削除','writing-danger',function(){
+        var group=el('section','trash-row'),info=el('div','trash-info'),heading=el('h3',null,t.body.title||'無題のメモ');
+        heading.id='trash-title-'+index;heading.spellcheck=false;heading.setAttribute('contenteditable','false');group.setAttribute('aria-labelledby',heading.id);
+        info.append(heading,el('p',null,new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+days+'日'));
+        var acts=el('div','history-v2-actions'),restoreButton=btn('復元',null,function(){restoreTrash(t.key)}),remove=btn('完全削除','writing-danger',function(){
           if(confirm('「'+(t.body.title||'無題のメモ')+'」を完全削除しますか？ 版履歴・固定版も削除対象になります。'))purgeTrash(t.key,false)
-        }));
-        group.append(acts);s.append(group);
+        });
+        restoreButton.setAttribute('aria-describedby',heading.id);remove.setAttribute('aria-describedby',heading.id);
+        acts.append(restoreButton,remove);group.append(info,acts);s.append(group);
       });
       var unknown=Array.from(last.values()).filter(function(x){return !x.owner&&M.uid});
       if(unknown.length&&!showUnknown)s.append(lst(li('所有者未確認の旧履歴を確認する',unknown.length+'件',true,function(){if(confirm('旧履歴の所有者を自動で確認できません。ご自身のデータと確認できる場合のみ表示してください。'))openDeleted(true)})));
