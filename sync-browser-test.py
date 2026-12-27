@@ -300,4 +300,18 @@ with sync_playwright() as p:
         swctx.set_offline(True);swpage.reload(wait_until='domcontentloaded');assert swpage.locator('main').inner_text()=='current'
         swctx.close();fixture.shutdown();fixture.server_close()
         print('PASS: online shell update on reopen and offline fallback from real service worker',flush=True)
+    # Verify real computed input text sizes in touch device emulation. iPhone Safari
+    # itself is not emulated exactly; the 16px anti-zoom rule is verified here.
+    for w,h,expected in [(390,844,'16px'),(1024,768,'14px')]:
+        c=browser.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True,device_scale_factor=2,service_workers='block')
+        c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+        page=c.new_page()
+        page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+        load()
+        assert ev("()=>matchMedia('(pointer:coarse)').matches")
+        assert ev('T.start(null)')
+        assert page.locator('#qin').evaluate("e=>getComputedStyle(e).fontSize")==expected
+        assert page.locator('#q').evaluate("e=>getComputedStyle(e).fontSize")==expected
+        c.close()
+    print('PASS: phone and tablet touch input font sizes',flush=True)
     browser.close()
