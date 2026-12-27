@@ -95,6 +95,9 @@ with sync_playwright() as p:
     # Pane boundaries match Tebikae; the toolbar keeps its original color.
     colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#listCol'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':null;const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.tsep';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
     assert colors==[{'hair': '#E6E9E9', 'pane': ['rgb(230, 233, 233)', 'rgb(230, 233, 233)'], 'toolbar': 'rgb(205, 210, 211)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
+    # The quick-entry region is visually distinct, in both themes; text entry is unchanged.
+    quick=ev("""()=>{const r=document.documentElement,old=r.getAttribute('data-theme'),q=document.querySelector('#qform'),i=document.querySelector('#qin');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const c=getComputedStyle(q);return {bg:c.backgroundColor,radius:c.borderRadius,border:c.borderBottomWidth,placeholder:getComputedStyle(i,'::placeholder').color,color:getComputedStyle(i).color}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}""")
+    assert quick==[{'bg':'rgb(236, 238, 238)','radius':'5px','border':'0px','placeholder':'rgb(99, 108, 109)','color':'rgb(29, 34, 36)'},{'bg':'rgb(38, 44, 46)','radius':'5px','border':'0px','placeholder':'rgb(146, 157, 159)','color':'rgb(231, 228, 221)'}],quick
     gear=page.get_by_role('button',name='設定',exact=True)
     assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
     gear.click()
@@ -102,6 +105,7 @@ with sync_playwright() as p:
     menu.wait_for(state='visible')
     assert not page.locator('.common-settings:visible').count()
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
+    assert abs(menu.bounding_box()['y']-(gear.bounding_box()['y']+gear.bounding_box()['height']+4))<=1
     assert menu.locator('.wsm-label').all_text_contents()==['カテゴリの編集', '配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
     assert menu.locator('.wsm-version').inner_text()=='Version 1.63.8'
     assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
