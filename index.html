@@ -504,8 +504,10 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx button.dan:hover,.ctx button.dan:focus-visible{background:var(--danger);color:var(--on)}
 .ctx hr{width:calc(100% - 12px);margin:4px 6px;border:0;border-top:1px solid var(--line)}
 .row.ctxon{background:var(--weak)}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);transform:translateX(-50%);padding:10px 16px;border-radius:5px;background:var(--fg);color:var(--bg);font-size:14px;line-height:1.5;box-shadow:0 8px 24px var(--shadow)}
-.toast button{flex:none;min-height:32px;padding:0 4px;border:0;background:transparent;color:var(--bg);font-size:14px;font-weight:700;text-decoration:underline}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:auto;transform:translateX(-50%);z-index:10001;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;margin:0;padding:8px 12px;border:0;border-radius:6px;background:#303030;color:#fff;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;box-shadow:0 4px 14px #0003;overflow-wrap:anywhere;text-align:left;pointer-events:none}
+.toast button{flex:none;min-height:32px;height:auto;padding:0 4px;border:0;border-radius:4px;background:transparent;color:#fff;font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;text-decoration:underline;cursor:pointer;pointer-events:auto}
+.toast button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
 
 /* 画面の幅ごとの並べ方 */
 @media (max-width:1099px){
@@ -642,7 +644,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ph{font-size:14px}
 .sheet p,.sheet .small,.sheet.panel .small,.sheet.panel .small.who,.sheet.panel .small.syer,.sheet .msg,.empty,.mempty,.abanner{font-size:12px}
 .sheet .foot,.sheet.panel .foot{font-size:12px}
-.toast,.toast button{font-size:14px}
+
 .vprev{font-size:14px}
 .keys{font-size:12px!important}
 .hidebar{font-size:12px}
@@ -664,7 +666,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .wtools{overflow-x:auto;scrollbar-width:none}
 .wtools::-webkit-scrollbar{display:none}
 /* お知らせ：左右16pxの余白まで横に広げ、中央に置く（Mac・iPad では最大560px） */
-.toast{left:16px;right:16px;margin:0 auto;width:max-content;max-width:min(560px, calc(100% - 32px));transform:none}
+
 /* ===== 文字の大きさのルール（1.26） =====
    メモの中身：Mac・iPad は一覧の行・アウトライン・本文とも14、iPhone は3つとも16。メモの題名は22
    枠のあるボタン（文字のボタン・切り替え・道具の帯・＋カテゴリを追加・カテゴリの札・お知らせの「元に戻す」）は13
@@ -678,7 +680,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 @media (pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){
   textarea.mb,.lview.mbv{font-size:max(16px, calc(var(--fs) + var(--dfs)))!important}
 }
-.btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.chip span,.tb button,.toast button,.sb .n,.sheet .sb .n,.sheet.panel .btn,.sheet.panel .seg button,.sheet.panel .sb .n{font-size:13px}
+.btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.chip span,.tb button,.sb .n,.sheet .sb .n,.sheet.panel .btn,.sheet.panel .seg button,.sheet.panel .sb .n{font-size:13px}
 .linkish,.sheet.panel .linkish{font-size:12px}
 .tog{font-size:12px}
 /* iPhone：メモを開いたときの見出しの帯も55（上の帯と同じ高さ）。中の部品は上下の真ん中 */
@@ -1141,7 +1143,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.1';
+var VERSION='1.63.2';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1968,16 +1970,19 @@ function errorText(e){
   return '同期できませんでした（この端末には保存済み）。少しあとで、もう一度送ります。';
 }
 var lastErrToast=0, wasErr=false;
+function syncDetailVisible(id){
+ return !!currentSyncIdentity()&&(id==='sync-pending'?pendingSyncCount()>0:!!lastError);
+}
 function syncDetailRows(){
  var wrap=el('div','syncdetail');
  for(const [label,id] of [['最終同期確認（この端末）','sync-last'],['送信未確認','sync-pending'],['受信エラー','sync-receive']]){
-  const row=el('div','li wrap who'),v=el('span','r');v.id=id;row.append(el('span','lt',label),v);wrap.append(row);
+  const row=el('div','li wrap who'),v=el('span','r');v.id=id;row.append(el('span','lt',label),v);if(id!=='sync-last')row.hidden=!syncDetailVisible(id);wrap.append(row);
  }
  return wrap;
 }
 function paintSyncDetails(box){
  for(const [id,value] of [['sync-last',syncLastText],['sync-pending',syncPendingText],['sync-receive',syncReceiveText]]){
-  const el=box.querySelector('#'+id);if(el)el.textContent=value();
+  const el=box.querySelector('#'+id);if(el){el.textContent=value();if(id!=='sync-last')el.parentElement.hidden=!syncDetailVisible(id);}
  }
  const b=box.querySelector('#sync-now');if(b)b.disabled=manualSyncBusy||syncBusy;
 }
@@ -3147,7 +3152,7 @@ function openSub(m, anchor, focusFirst){
   add('未分類', '');
   S.cats.forEach(function(c){ add(c.name||'無題のカテゴリ', c.id); });
   ctxSub.append(el('div','cgap'));
-  var nb=el('button', null); nb.type='button'; nb.setAttribute('role','menuitem'); nb.append(el('span','lt','新しいカテゴリ…'));
+  var nb=el('button', null); nb.type='button'; nb.setAttribute('role','menuitem'); nb.append(el('span','lt','新しいカテゴリ'));
   nb.addEventListener('click', function(){ closeCtx(); openMovePicker(m.id); }); ctxSub.append(nb);
   anchor.classList.add('subon'); anchor.setAttribute('aria-expanded','true');
   ctxSub.hidden=false;
@@ -3238,10 +3243,13 @@ function closeX(s, fn){
 }
 function closeRow(s){ closeX(s); }
 function short(t){ t=(t||'').trim()||'無題'; return t.length>18 ? t.slice(0,18)+'…' : t; }
+function toastDelay(message,actionable=false){
+  return /できな|できません|失敗|エラー|競合|中止|見送り|不明|確認して|確認でき|注意|保護|緊急退避|ありません|してください|上限|不足|不正/.test(String(message))?6000:actionable?5000:2000;
+}
 function toast(t, label, fn, ms){
   var e=$('toast'); e.textContent=''; e.append(document.createTextNode(t));
   if(label){ var b=el('button',null,label); b.type='button'; b.addEventListener('click', function(){ e.hidden=true; fn(); }); e.append(b); }
-  e.hidden=false; clearTimeout(toast.tm); toast.tm=setTimeout(function(){ e.hidden=true; }, ms||(label?6000:2400));
+  e.hidden=false; clearTimeout(toast.tm); toast.tm=setTimeout(function(){ e.hidden=true; }, ms||toastDelay(t,!!label));
 }
 function submitter(form, label){ return btn(label,'pri', function(){ if(form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable:true })); }); }
 
@@ -3394,7 +3402,7 @@ function archiveMemo(m){
 async function deleteMemoNow(m){
   try{
     var t=await moveToTrash(m,false);
-    render();toast('「'+short(m.title||'無題のメモ')+'」をゴミ箱に移しました','元に戻す',function(){restoreTrash(t.key)});
+    render();toast('ゴミ箱に移しました。','元に戻す',function(){restoreTrash(t.key)});
   }catch(e){protectionError(e)}
 }
 
