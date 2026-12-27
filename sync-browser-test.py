@@ -93,6 +93,8 @@ with sync_playwright() as p:
     ev('T.openSettings()')
     assert page.locator('#sync-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#sync-last').inner_text())
     assert page.locator('#sync-pending').inner_text().startswith('0件') and page.locator('#sync-receive').inner_text()=='0件'
+    scope_text=page.locator('.sync').inner_text()
+    assert '同期対象：メモ・カテゴリ' in scope_text and '端末のみ：履歴・ゴミ箱' in scope_text
     n=ev('T.listenCount()');posts=sum(x['method']=='PATCH' for x in ev('T.calls()'))
     page.locator('#sync-now').click();page.wait_for_function(f'T.listenCount()>{n}')
     assert ev('T.status()')=='最新の版を確認中…' and ev('T.last()')==stamp

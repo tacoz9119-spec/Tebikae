@@ -1141,7 +1141,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.0';
+var VERSION='1.63.1';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1962,7 +1962,7 @@ function statusInfo(){
 }
 function errorText(e){
   if(!e) return '';
-  if(e.code==='permission-denied') return 'このアカウントでは同期できません（この端末には保存済み）。Firestoreのルールを確かめてください。';
+  if(e.code==='permission-denied') return 'このアカウントでは同期できません（この端末には保存済み）。アカウントと同期権限を確認してください。';
   if(e.code==='resource-exhausted') return '本日の同期の上限に達しました（この端末には保存済み）。';
   if(e.code==='invalid-argument') return 'メモが大きすぎて同期できませんでした。いくつかのメモに分けてください。';
   return '同期できませんでした（この端末には保存済み）。少しあとで、もう一度送ります。';
@@ -2252,7 +2252,7 @@ function openDeleted(showUnknown){
     (all||[]).filter(visibleVersion).forEach(function(x){if(!S.memos.has(x.doc)&&!S.trash.some(function(t){return t.doc===x.doc})&&(!last.has(x.doc)||last.get(x.doc).at<x.at))last.set(x.doc,x)});
     var rows=S.trash.filter(trashOwned).sort(function(a,b){return b.deletedAt-a.deletedAt});
     openSheet(function(s){
-      s.append(el('h2',null,'ゴミ箱'),el('p',null,'この端末に保存されています。削除から30日間保護します。固定版も完全削除の対象になります。'));
+      s.append(el('h2',null,'ゴミ箱'),el('p',null,'この端末に保存。保管期間は原則30日間。'));
       if(!clockOkay())s.append(el('p',null,'端末の時刻に不確実な変化があるため、期限による自動整理を一時停止しています。'),lst(li('端末の時刻を確認する',null,false,confirmClock)));
       if(!rows.length)s.append(el('p',null,'ゴミ箱は空です。'));
       rows.forEach(function(t){
@@ -2312,14 +2312,14 @@ function syncSection(s){
     }
     var keepMail=box.querySelector('#si-mail'), mv=keepMail ? keepMail.value : '';
     shape=st; box.textContent='';
-    if(st==='none'){ box.append(el('p','small','Firebaseの設定（firebase-config.js）が入っていないため、この端末だけに保存しています。')); return; }
-    if(st==='wait'){ box.append(el('p','small','ログインの状態を確かめています…')); return; }
+    if(st==='none'){ box.append(el('p','small','同期未設定のため、この端末にのみ保存されます。')); return; }
+    if(st==='wait'){ box.append(el('p','small','ログイン状態を確認中…')); return; }
     if(st==='in'){
       var who=el('div','li wrap who'); who.append(el('span','lt', Store.user.email||'')); who.append(el('span','r syst', statusInfo().text));
       var out=li('ログアウト', null, false, signOutNow, 'dan'); out.disabled=syncBusy;
       var now=li('今すぐ同期',null,false,syncNow);now.id='sync-now';
       var rows=syncDetailRows();box.append(lst(who,...rows.children,now,out));paintSyncDetails(box);
-      box.append(el('p','small','メモとカテゴリが同期されます。履歴・ゴミ箱はこの端末のみです。'));
+      var scope=el('p','small','同期対象：メモ・カテゴリ');scope.append(el('br'),document.createTextNode('端末のみ：履歴・ゴミ箱'));box.append(scope);
       if(M.cats.conflict){var cc=lst(li('カテゴリの競合を確認',null,true,showCategoryConflict));cc.classList.add('catconflict');box.append(cc);}
       var er2=el('p','small syer'); var e2=lastError||activeSyncError(),t2=e2?errorText(e2):''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
       return;
@@ -3427,10 +3427,10 @@ function openSettings(){
     var g=group('カテゴリ');
     g.append(lst(li('カテゴリの編集', null, true, function(){ openCatEditor(false, openSettings); })));
     g=group('配色');
-    g.append(segOf([['auto','端末の設定に合わせる'],['light','ライト'],['dark','ダーク']], pref('theme')||'auto', function(v){ pref('theme', v); applyTheme(); }));
+    g.append(segOf([['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']], pref('theme')||'auto', function(v){ pref('theme', v); applyTheme(); }));
     g=group('バックアップ');
     var msg=el('p','msg'); msg.setAttribute('aria-live','polite');
-    g.append(lst(li('バックアップを保存', 'Tebikae-backup-日付.zip', false, function(){ exportBackup(msg); }, 'wrap'),
+    g.append(lst(li('バックアップを保存', null, false, function(){ exportBackup(msg); }),
                  li('バックアップから読み込む', null, false, function(){ $('fileIn').value=''; $('fileIn').click(); }),
                  li('ゴミ箱', null, true, openDeleted),li('編集中のメモを緊急退避',null,false,rescueLocal)));
     g.append(msg);
