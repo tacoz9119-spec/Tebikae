@@ -103,6 +103,16 @@ with sync_playwright() as p:
     assert not page.locator('.common-settings:visible').count()
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
     assert menu.locator('.wsm-label').all_text_contents()==['カテゴリの編集', '配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
+    assert menu.locator('.wsm-version').inner_text()=='Version 1.63.7'
+    assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
+    # Pointer-opened settings never draws a focus rectangle; keyboard navigation still does.
+    assert menu.locator('.wsm-item').first.evaluate("e=>getComputedStyle(e).outlineStyle")=='none'
+    assert menu.get_attribute('data-keyboard') is None
+    page.keyboard.press('ArrowDown')
+    assert menu.locator('.wsm-item:focus').evaluate("e=>[getComputedStyle(e).outlineStyle,getComputedStyle(e).outlineWidth]")==['solid','2px']
+    menu.get_by_role('menuitem',name='バックアップ',exact=True).hover()
+    assert menu.get_attribute('data-keyboard') is None
+    assert menu.locator('.wsm-item:focus').evaluate("e=>getComputedStyle(e).outlineStyle")=='none'
     menu.get_by_role('menuitem',name='配色',exact=True).click()
     sub=page.get_by_role('menu',name='配色',exact=True)
     assert sub.get_by_role('menuitemradio',name='端末に合わせる',exact=True).is_visible()
@@ -113,6 +123,10 @@ with sync_playwright() as p:
     sub=page.get_by_role('menu',name='バックアップ',exact=True)
     assert sub.get_by_role('menuitem',name='バックアップを保存',exact=True).is_visible()
     assert sub.get_by_role('menuitem',name='バックアップから読み込む',exact=True).is_visible()
+    assert round(sub.bounding_box()['width'])==276,sub.bounding_box()
+    label=sub.get_by_role('menuitem',name='バックアップから読み込む',exact=True).locator('.wsm-label')
+    assert label.evaluate("e=>{const r=document.createRange();r.selectNodeContents(e);const a=[...r.getClientRects()];return a.length>0&&Math.max(...a.map(x=>x.top))-Math.min(...a.map(x=>x.top))<1&&e.scrollWidth<=e.clientWidth+1}")
+    assert sub.get_attribute('data-keyboard') is None
     page.keyboard.press('Escape')
     menu.get_by_role('menuitem',name='データ管理',exact=True).click()
     sub=page.get_by_role('menu',name='データ管理',exact=True)
@@ -123,7 +137,9 @@ with sync_playwright() as p:
     help_table=page.locator('.common-help-table')
     help_table.wait_for(state='visible')
     assert '設定からZIP形式' in help_table.inner_text()
-    assert page.locator('.common-help-version').is_visible()
+    assert 'Version 1.63.7' not in help_table.locator('..').inner_text()
+    help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
+    assert help_style=={'width':600,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
     assert not menu.is_visible()
     size=page.viewport_size
     page.set_viewport_size({'width':375,'height':800})
@@ -230,4 +246,33 @@ with sync_playwright() as p:
     assert ev('T.last()')==0;ev('T.manual()');assert ev('T.last()')==0
     assert not errors,errors
     print('PASS: real IndexedDB, durable pending operation/restart, conflict copy, categories, account generation, cached snapshots and lock',flush=True)
-    c.close();browser.close()
+    c.close()
+    # Real worker, isolated HTTP origin and synthetic app shell: stale online HTML
+    # must be replaced immediately; offline opening uses the refreshed shell.
+    if os.environ.get('TEST_BROWSER','chromium')=='chromium':
+        class SWFixture(http.server.BaseHTTPRequestHandler):
+            version='old'
+            def log_message(self,*args):pass
+            def do_GET(self):
+                if self.path.split('?')[0]=='/sw.js':
+                    body=(ROOT/'sw.js').read_bytes();kind='application/javascript'
+                elif self.path.split('?')[0] in ('/','/index.html'):
+                    body=('<!doctype html><html><body><main>'+SWFixture.version+'</main></body></html>').encode();kind='text/html'
+                else:
+                    body=b'fixture';kind='text/plain'
+                self.send_response(200);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+        fixture=socketserver.TCPServer(('127.0.0.1',0),SWFixture)
+        threading.Thread(target=fixture.serve_forever,daemon=True).start()
+        url=f'http://127.0.0.1:{fixture.server_address[1]}/index.html'
+        swctx=browser.new_context(service_workers='allow');swpage=swctx.new_page()
+        swpage.goto(url);assert swpage.locator('main').inner_text()=='old'
+        swpage.evaluate("async()=>{await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready}")
+        swpage.wait_for_function('navigator.serviceWorker.controller !== null',timeout=20000)
+        assert swpage.evaluate("async()=>{const c=await caches.open((await caches.keys()).find(k=>k.startsWith('tebikae-v')));return (await (await c.match('index.html')).text()).includes('old')}")
+        SWFixture.version='current'
+        swpage.reload(wait_until='domcontentloaded');assert swpage.locator('main').inner_text()=='current'
+        swpage.reload(wait_until='domcontentloaded');assert swpage.locator('main').inner_text()=='current'
+        swctx.set_offline(True);swpage.reload(wait_until='domcontentloaded');assert swpage.locator('main').inner_text()=='current'
+        swctx.close();fixture.shutdown();fixture.server_close()
+        print('PASS: online shell update on reopen and offline fallback from real service worker',flush=True)
+    browser.close()
