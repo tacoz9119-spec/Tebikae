@@ -12,6 +12,7 @@ src=(ROOT/'index.html').read_text()
 i=src.index('var BAK=BackupV1'); pos=src.rfind('})();',src.rfind('<script',0,i),src.index('</script>',i))
 hook="""
 window.T={
+ openTrash:()=>openDeleted(),
   ready:()=>IDB.db&&S.mode==='ready'&&Store.authKnown,
   state:()=>JSON.parse(stateStr()),
   seed:async(id,title)=>{var m=newMemo(title,'');m.id=id;m.body='本文 '+title;S.memos.set(id,m);M.memos[id]={base:0,dirty:true,seq:1};await persistSnapshot(stateStr());return id;},
@@ -82,6 +83,23 @@ with sync_playwright() as p:
     row=js(a,"T.move('memo-a',false)")
     assert not any(x['id']=='memo-a' for x in state(a)['memos'])
     assert row['body']['body']=='直前の編集' and row['body']['archived']
+    # Actual trash rendering is independent of historic storage format.
+    js(a,'T.openTrash()')
+    trash_ui=a.locator('.sheet.writing-history-panel')
+    trash_ui.wait_for(state='visible')
+    assert trash_ui.get_by_role('heading',name='ゴミ箱',exact=True).is_visible()
+    x=trash_ui.get_by_role('button',name='閉じる',exact=True)
+    assert x.locator('svg').count()==1 and x.evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
+    assert trash_ui.evaluate("e=>e.spellcheck") is False
+    assert '旧方式' not in trash_ui.inner_text()
+    assert trash_ui.locator('section h3').count()==1
+    acts=trash_ui.locator('.history-v2-actions')
+    restore=acts.get_by_role('button',name='復元',exact=True); delete=acts.get_by_role('button',name='完全削除',exact=True)
+    assert restore.is_visible() and delete.is_visible()
+    assert abs(restore.bounding_box()['y']-delete.bounding_box()['y'])<=1
+    assert delete.evaluate("e=>getComputedStyle(e).color")!=restore.evaluate("e=>getComputedStyle(e).color")
+    x.click();trash_ui.wait_for(state='hidden')
+
     assert any(x.get('fixed') and x['name']=='初稿完成' for x in js(a,"T.history('memo-a')"))
     a.reload(wait_until='domcontentloaded');a.wait_for_function('T.ready()',timeout=20000)
     assert state(a)['trash'][0]['key']==row['key']
