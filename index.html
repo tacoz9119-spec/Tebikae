@@ -1467,7 +1467,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.10';
+var VERSION='1.63.11';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1665,10 +1665,10 @@ var Store={
       if(M.uid && M.uid!==u.uid){
         this.user=null; this.db=null; this.base=null; this.mode='local'; this.ready=true;
         updateOwnerLock();paintStatus(); toast('別アカウントの端末データがあります。同期を開始しません。');
-        FB.signOut(this.auth).catch(function(){}); return;
+        /* Keep shared Firebase authentication; this app remains locked. */ return;
       }
       if(!M.uid&&!BackupV1.claimOwner('Tebikae',u.uid,u.email,(S.memos.size>0||S.trash.length>0||legacyHistoryPresent))){
-        this.user=null;this.db=null;this.base=null;this.mode='local';this.ready=true;updateOwnerLock();paintStatus();FB.signOut(this.auth).catch(function(){});return;
+        this.user=null;this.db=null;this.base=null;this.mode='local';this.ready=true;updateOwnerLock();paintStatus();/* Do not sign out other apps. */return;
       }
       M.uid=u.uid;
       this.user=u; this.db=fsAdapter(this.fs); this.base='users/'+u.uid+'/tebikae';
