@@ -1,7 +1,7 @@
 name: Tebikae isolated save and sync review
 on:
   push:
-    branches: [codex/tebikae-sync-pilot-20261226, main]
+    branches: [codex/tebikae-sync-pilot-20261226, main, codex/json-backup-review-20261228]
     paths: [index.html, sync-path.test.cjs, sync-browser-test.py, .github/workflows/sync-pilot-review.yml]
   pull_request:
     branches: [main]

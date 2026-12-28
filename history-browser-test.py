@@ -1,5 +1,5 @@
 """Isolated browser tests, including failure injection. No production Firebase or user data."""
-import os, sys, json, io, zipfile, re, http.server, socketserver, threading
+import os, sys, json, io, re, http.server, socketserver, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
@@ -40,7 +40,7 @@ window.T={
   cleanup:()=>verCleanup(),
   cleanupUnavailable:async()=>{const original=window.fetch;window.fetch=(url,opt)=>opt?.method==='HEAD'?Promise.reject(Error('test clock offline')):original(url,opt);try{await verCleanup()}finally{window.fetch=original}},
   export:()=>exportBackup(document.createElement('p')),
-  import:async data=>{var f=typeof data==='string'?new File([data],'test.json'):new File([Uint8Array.from(data)],'test.zip',{type:'application/zip'});var e=document.getElementById('fileIn'),dt=new DataTransfer();dt.items.add(f);e.files=dt.files;e.dispatchEvent(new Event('change'));},
+  import:async data=>{var f=typeof data==='string'?new File([data],'test.json'):new File([Uint8Array.from(data)],'test.json',{type:'application/json'});var e=document.getElementById('fileIn'),dt=new DataTransfer();dt.items.add(f);e.files=dt.files;e.dispatchEvent(new Event('change'));},
   conditional:async conflict=>{
     let oldFetch=window.fetch,oldUser=Store.user,oldBase=Store.base,oldProject=Store.projectId,old=M.deleted['test-conditional'];
     let user={uid:'fixture-user',getIdToken:async()=>'fake-test-token'},calls=[],token={base:10,gen:'fixture'};
@@ -144,10 +144,9 @@ with sync_playwright() as p:
     js(a,"T.pin('backup-trash','保存版')")
     row=js(a,"T.move('backup-trash',false)")
     raw=export(a)
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        data=json.loads(z.read('data.json'));hist=json.loads(z.read('history.json'))
-        assert any(t['key']==row['key'] for t in data['trash'])
-        assert any(h.get('fixed') and h['name']=='保存版' for h in hist)
+    payload=json.loads(raw);data=payload['data'];hist=payload['history']
+    assert any(t['key']==row['key'] for t in data['trash'])
+    assert any(h.get('fixed') and h['name']=='保存版' for h in hist)
     b,other,e2,d2=fresh()
     other.evaluate('x=>T.import(x)',list(raw));other.wait_for_function("T.state().trash.length===1",timeout=10000)
     imported=state(other)['trash'][0]
@@ -164,7 +163,7 @@ with sync_playwright() as p:
     assert rejected and any(x['id']=='lease' and x['body']=='newer edit' for x in state(a)['memos'])
     stale.close()
     assert not errors and not e2,(errors,e2)
-    print('PASS legacy migration, retention/pin, history/state failure, trash/reload/restore, remote conflict, expiry/purge, conditional delete, ZIP+dedup',flush=True)
+    print('PASS legacy migration, retention/pin, history/state failure, trash/reload/restore, remote conflict, expiry/purge, conditional delete, JSON+dedup',flush=True)
     b.close();c.close()
     # A real multi-item trash list at desktop and phone widths, with row-local actions.
     c,page,errors,dialogs=fresh()

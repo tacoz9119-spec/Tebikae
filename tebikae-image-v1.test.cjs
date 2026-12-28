@@ -7,9 +7,9 @@ const blob=new Blob(['synthetic'],{type:'image/png'}),other=new Blob(['different
 const refs=[{id:'image-a',name:'a.png'},{id:'image-b',name:'b.png'}],copy=x=>JSON.parse(JSON.stringify(x));
 function setup(extra={}){
  const c=vm.createContext({TextEncoder,TextDecoder,Uint8Array,Uint32Array,ArrayBuffer,DataView,Blob,crypto:webcrypto,console,VERSION:'1.63.15',esc:x=>x,cleanStr:x=>x,plainOf:x=>x,Map,Set,...extra});
- for(const name of ['backup-v1.js','image-transfer-v1.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,name),'utf8'),c);
+ for(const name of ['backup-v1.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,name),'utf8'),c);
  c.BAK=c.BackupV1;
- vm.runInContext(slice('function itemsOf(m){','function cur(){')+slice('function isBlank(m){','function historyContent(')+slice('function stateOf(m){','function hist(')+slice('function applyState(m, st){','function undo(')+slice('function bodyQuiet(){','function paintBody(')+slice('function contentAddItems(m){','function openContentMenu(')+slice('function memoImageIds(records){','async function referencedMemoImages(')+slice("const MEMO_IMAGE_APP=",'async function exportMemoImages('),c);
+ vm.runInContext(slice('function itemsOf(m){','function cur(){')+slice('function isBlank(m){','function historyContent(')+slice('function stateOf(m){','function hist(')+slice('function applyState(m, st){','function undo(')+slice('function bodyQuiet(){','function paintBody(')+slice('function contentAddItems(m){','function openContentMenu(')+slice('function memoImageIds(records){','// A missing image is associated'),c);
  return c;
 }
 test('image UI is in executable script and the toolbar follows the title/body/outline/image structure',()=>{
@@ -42,29 +42,16 @@ test('undo and redo restore ordered references, without needing or deleting blob
  const old=c.stateOf(m);m.images=refs;const next=c.stateOf(m);
  c.applyState(m,old);assert.deepEqual(copy(m.images),[]);c.applyState(m,next);assert.deepEqual(copy(m.images),refs);
 });
-test('full backup collects live, trash and historical references and remaps collisions without overwrite',async()=>{
- const c=setup();const r=c.imageRecords({memos:[{images:[refs[0]]}],trash:[{body:{images:[refs[1]]}}]},[{body:JSON.stringify({images:[{id:'historical',name:'old'}]})}],true,[]);
+test('full backup contains references only, with live/trash/history retained and no image bytes',async()=>{
+ const c=setup(),r=c.imageRecords({memos:[{images:[refs[0]]}],trash:[{body:{images:[refs[1]]}}]},[{body:JSON.stringify({images:[{id:'historical',name:'old'}]})}],true,[]);
  const ids=c.memoImageIds(r);assert.deepEqual([...ids],['image-a','image-b','historical']);
- const B=c.BAK,w=[],files=await B.collectAssets(ids,id=>id==='image-b'?undefined:blob,w);
- const pack=await B.pack('Tebikae',c.VERSION,{app:'Tebikae',version:c.VERSION,memos:r},[],files,w);
- assert.equal(pack.manifest.complete,false);assert.equal(pack.manifest.counts.images,2);
+ const B=c.BAK,data={app:'Tebikae',version:c.VERSION,memos:r};
+ const pack=await B.pack('Tebikae',c.VERSION,data,[],{},[]);
  const input=await B.read(pack.blob,'Tebikae',[],c.VERSION);
+ assert.deepEqual(copy(input.data),copy(data));assert.equal(input.assets.size,0);
  const plan=await B.assetPlan('Tebikae',ids,input.assets,id=>id==='image-a'?other:undefined,[]);
- assert.notEqual(plan.map.get('image-a'),'image-a');assert.notEqual(plan.map.get('image-b'),'image-b');
- assert.equal(plan.add.size,2);assert.deepEqual(copy(c.remapMemoImages(r[0],plan.map).images),[{id:plan.map.get('image-a'),name:'a.png'}]);
-});
-test('Tebikae image-only ZIP transfers exact IDs and rejects conflicts, malformed and full backups',async()=>{
- const c=setup({getMemoImage:id=>id==='image-a'?blob:undefined});
- const p=await c.packMemoImageTransfer(['image-a','image-b'],[]);
- assert.equal(p.manifest.app,'Tebikae-Images');assert.equal(p.manifest.counts.documents,0);
- const r=await c.readMemoImageTransfer(p.blob),plan=await c.ImageTransferV1.plan(r,['image-a','image-b'],()=>undefined);
- assert.deepEqual([...plan.add.keys()],['image-a']);assert.deepEqual([...plan.missing],['image-b']);
- const conflict=await c.ImageTransferV1.plan(r,['image-a','image-b'],id=>id==='image-a'?other:undefined);
- assert.equal(conflict.add.size,0);assert.deepEqual([...conflict.conflict],['image-a']);
- const data={app:'Tebikae-Images',version:c.VERSION,kind:'image-transfer-v1',docs:[],imageIds:['image-a','image-a']};
- const invalid=await c.BAK.pack(data.app,c.VERSION,data,[],{'image-a':blob});
- await assert.rejects(c.readMemoImageTransfer(invalid.blob));
- await assert.rejects(c.BAK.read(p.blob,'Tebikae',[],c.VERSION));
+ assert.notEqual(plan.map.get('image-a'),'image-a');assert.equal(plan.add.size,0);
+ assert.deepEqual(copy(c.remapMemoImages(r[0],plan.map).images),[{id:plan.map.get('image-a'),name:'a.png'}]);
 });
 test('state and image bytes use a single state CAS transaction with non-overwriting insert',async()=>{
  let stored=new Map([['state','old']]);const state=JSON.stringify({trash:[],retired:[],meta:{uid:'fixture'}});
@@ -84,14 +71,14 @@ test('state and image bytes use a single state CAS transaction with non-overwrit
 test('adding an image publishes refs only after successful atomic commit; owner change or write failure leaves memo untouched',async()=>{
  const m={id:'memo',images:[]},M={memos:{memo:{base:0,dirty:false,seq:0}}};let fail=false,ownerOK=true,writes=0,rendered=0,toasts=[];
  const c=setup({cur:()=>m,M,IDB:{db:{}},addingMemoImages:false,imageOwner:()=>({owner:'fixture'}),ownerLocked:()=>false,sameImageOwner:()=>ownerOK,getMemoImage:async()=>undefined,
-  WriterImageV1:{prepare:async()=>({blob,notice:''})},toast:x=>toasts.push(x),snapNow(){},render(){rendered++},
+  toast:x=>toasts.push(x),snapNow(){},render(){rendered++},
   protect:async fn=>fn({memos:[{id:m.id,images:m.images.slice()}],meta:copy(M)},'before'),
   commitProtected:async(snap,before,publish,assets)=>{assert.equal(assets.size,1);assert.ok(assets.get(snap.memos[0].images.at(-1).id)===blob);if(fail)throw Error('disk full');writes++;publish()}
  });
  vm.runInContext(slice('async function addMemoImages(files){',"$('memoImageIn').addEventListener"),c);
- fail=true;await c.addMemoImages([{name:'a.png'}]);assert.equal(m.images.length,0);assert.equal(rendered,0);assert.match(toasts.at(-1),/disk full/);
- fail=false;ownerOK=false;await c.addMemoImages([{name:'a.png'}]);assert.equal(m.images.length,0);assert.equal(writes,0);
- ownerOK=true;await c.addMemoImages([{name:'a.png'}]);assert.equal(m.images.length,1);assert.equal(m.images[0].name,'a.png');assert.equal(writes,1);assert.equal(M.memos.memo.dirty,true);assert.equal(rendered,1);
+ fail=true;await c.addMemoImages([Object.assign(blob,{name:'a.png'})]);assert.equal(m.images.length,0);assert.equal(rendered,0);assert.match(toasts.at(-1),/disk full/);
+ fail=false;ownerOK=false;await c.addMemoImages([Object.assign(blob,{name:'a.png'})]);assert.equal(m.images.length,0);assert.equal(writes,0);
+ ownerOK=true;await c.addMemoImages([Object.assign(blob,{name:'a.png'})]);assert.equal(m.images.length,1);assert.equal(m.images[0].name,'a.png');assert.equal(writes,1);assert.equal(M.memos.memo.dirty,true);assert.equal(rendered,1);
 });
 test('missing local image renders a reference placeholder and available image renders its object URL',async()=>{
  const m={id:'memo',images:refs};
@@ -102,4 +89,21 @@ test('missing local image renders a reference placeholder and available image re
  vm.runInContext(slice('function clearMemoImageURLs(){','function changeMemoImages('),c);
  c.renderMemoImages(m);await new Promise(resolve=>setImmediate(resolve));assert.equal(area.hidden,false);assert.equal(area.children[0].children[0].src,'blob:test');assert.match(area.children[1].children[0].text,/この端末には画像がありません/);
  c.renderMemoImages(null,true);assert.equal(area.hidden,true);assert.deepEqual(revoked,['blob:test']);
+});
+
+test('direct missing-image restore stores original bytes under the existing reference only, never overwrites or updates memo metadata',async()=>{
+ const m={id:'memo',images:copy(refs)},owner={owner:'fixture'},target={memo:m,ref:m.images[0],owner};
+ let current=m,ownerOK=true,stored=new Map(),rendered=0,writes=0,toasts=[],fail=false;
+ const before=JSON.stringify(m);
+ const c=setup({document:{body:{inert:false}},cur:()=>current,memoImages:m=>m.images,sameImageOwner:()=>ownerOK,IDB:{db:{}},protectionBusy:false,inflight:0,remoteWorking:0,persistTail:Promise.resolve(),
+  stateStr:()=>JSON.stringify(m),getMemoImage:async id=>stored.get(id),
+  persistSnapshot:async(state,assets)=>{assert.equal(state,before);assert.equal(assets.size,1);const [id,b]=[...assets][0];assert.equal(id,'image-a');assert.equal(b,blob);if(fail)throw Error('disk full');writes++;stored.set(id,b)},
+  renderMemoImages:()=>rendered++,toast:x=>toasts.push(x)});
+ vm.runInContext(slice('async function restoreMemoImage(target,file){',"$('memoImageRestoreIn').addEventListener"),c);
+ await c.restoreMemoImage(target,blob);assert.equal(writes,1);assert.equal(rendered,1);assert.equal(stored.get('image-a'),blob);assert.equal(JSON.stringify(m),before);
+ await c.restoreMemoImage(target,other);assert.equal(writes,1);assert.equal(stored.get('image-a'),blob);assert.match(toasts.at(-1),/すでに画像/);
+ stored.clear();ownerOK=false;await c.restoreMemoImage(target,blob);assert.equal(writes,1);ownerOK=true;
+ current={id:'other'};await c.restoreMemoImage(target,blob);assert.equal(writes,1);current=m;
+ fail=true;await c.restoreMemoImage(target,blob);assert.equal(writes,1);assert.match(toasts.at(-1),/disk full/);
+ assert.equal(JSON.stringify(m),before);
 });
