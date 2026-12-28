@@ -134,7 +134,7 @@ test('account-bound data stays locked while login state is unknown, without a pr
  const nodes={main:{style:{},inert:false},ownerLock:{hidden:true},ownerMessage:{textContent:''},ownerLogin:{hidden:true},bSearch:{hidden:false},q:{disabled:false}};
  const M={uid:'fixture'},Store={authKnown:false,user:null},S={cur:'memo',view:'detail',mode:'ready'};
  let rendered=0;
- const ctx=vm.createContext({M,Store,S,$:id=>nodes[id],closeSheet(){},render(){rendered++}});
+ const ctx=vm.createContext({M,Store,S,$:id=>nodes[id],closeSheet(){},renderMemoImages(){},closeContentMenu(){},render(){rendered++}});
  vm.runInContext(slice('function ownerLocked(){','function resetPass(){'),ctx);
  const update=()=>ctx.updateOwnerLock();
  const protectedView=()=>{
@@ -151,4 +151,22 @@ test('account-bound data stays locked while login state is unknown, without a pr
  }
  M.uid=null;Store.authKnown=false;Store.user=null;update();
  assert.equal(nodes.main.inert,false);assert.equal(nodes.ownerLock.hidden,true);assert.equal(nodes.ownerLogin.hidden,true);
+});
+
+test('an older client editing text without images does not discard known image references',async()=>{
+ const t=setup();t.local('memo','local');t.S.memos.get('memo').images=[{id:'image-a',name:'a.png'}];
+ await t.ctx.pushMemo('memo');const rev=t.cloud.get('memo').doc.rev;
+ t.serverSet('memo',t.doc('legacy edit',rev+1));
+ await t.ctx.applyRemoteMemo('memo',t.cloud.get('memo').doc,false);
+ assert.equal(t.S.memos.get('memo').body,'legacy edit');
+ assert.deepEqual(clone(t.S.memos.get('memo').images),[{id:'image-a',name:'a.png'}]);
+ assert.equal(t.M.memos.memo.dirty,true);
+ await t.ctx.pushMemo('memo');assert.deepEqual(t.cloud.get('memo').doc.images,[{id:'image-a',name:'a.png'}]);
+});
+test('explicit remote removal of image references is not mistaken for a legacy client',async()=>{
+ const t=setup();t.local('memo','local');t.S.memos.get('memo').images=[{id:'image-a',name:'a.png'}];
+ await t.ctx.pushMemo('memo');const rev=t.cloud.get('memo').doc.rev;
+ t.serverSet('memo',{...t.doc('same memo',rev+1),images:[]});
+ await t.ctx.applyRemoteMemo('memo',t.cloud.get('memo').doc,false);
+ assert.deepEqual(clone(t.S.memos.get('memo').images),[]);assert.equal(t.M.memos.memo.dirty,false);
 });

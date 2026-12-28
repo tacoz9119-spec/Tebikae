@@ -206,6 +206,166 @@ function safeHTML(s,assetMap,ids){
 g.BackupV1={MAX,fail,obj,arr,id,str,clone,checked,parse,canonical,strip,unique,nestedIds,hash,random,alias,claimOwner,version,plan,pack,read,filename,download,preview,exportNotice,allHistory,idbAll,write,historyPlan,stageHistory,assetPlan,stateCAS,runLocked,collectAssets,safeHTML,zip,unzip};
 })(globalThis);
 </script>
+<script>
+(function(g){
+'use strict';
+const B=BackupV1, KIND='image-transfer-v1';
+function appId(app){if(app!=='Kousei'&&app!=='Writer')B.fail('対応していないアプリです。');return app+'-Images'}
+function ids(list){const a=B.arr(list,'画像ID一覧'),set=new Set();for(const x of a){B.id(x);if(set.has(x))B.fail('画像IDが重複しています。');set.add(x)}return set}
+function uniqueIds(list){return [...new Set(list)].map(B.id)}
+async function exportImages(app,version,referenced,get,warnings=[]){
+  const name=appId(app), imageIds=uniqueIds(referenced);
+  if(!imageIds.length)B.fail('書き出す画像の参照がありません。');
+  const assets=await B.collectAssets(imageIds,get,warnings);
+  const pack=await B.pack(name,version,{app:name,version,kind:KIND,docs:[],imageIds},[],assets,warnings,{imageTransfer:true,images:'端末のみ'});
+  return {...pack,filename:B.filename(app+'-images').replace('-backup-','-')}
+}
+async function readImages(file,app,version){
+  const name=appId(app),input=await B.read(file,name,[],version);
+  if(input.legacy||input.data.kind!==KIND||input.history.length||!Array.isArray(input.data.docs)||input.data.docs.length||Object.keys(input.data).some(k=>!['app','version','kind','docs','imageIds'].includes(k)))B.fail('画像引き継ぎ用のZIPではありません。');
+  const listed=ids(input.data.imageIds);for(const key of input.assets.keys())if(!listed.has(key))B.fail('画像管理情報が不正です。');
+  return {...input,listed};
+}
+async function sameBlob(a,b){
+  if(!(a instanceof Blob)||!(b instanceof Blob)||a.size!==b.size||a.type!==b.type)return false;
+  return await B.hash(new Uint8Array(await a.arrayBuffer()))===await B.hash(new Uint8Array(await b.arrayBuffer()))
+}
+// No remapping: this is a transfer into an already-synced reference, not import of a document.
+async function plan(input,referenced,get,transient=()=>undefined){
+  const wanted=new Set(uniqueIds(referenced)),add=new Map(),same=[],conflict=[],unreferenced=[],missing=[];
+  for(const key of input.listed){
+    if(!wanted.has(key)){unreferenced.push(key);continue}
+    const b=input.assets.get(key);if(!b){missing.push(key);continue}
+    const old=await get(key);
+    if(old!==undefined&&old!==null){if(await sameBlob(old,b))same.push(key);else conflict.push(key);continue}
+    const tmp=await transient(key);
+    if(tmp&&!(await sameBlob(tmp,b))){conflict.push(key);continue}
+    add.set(key,b)
+  }
+  return {add,same,conflict,unreferenced,missing}
+}
+function preview(p,warnings){
+  return ['画像データを読み込む','不足画像の追加：'+p.add.size+'件','同じ画像：'+p.same.length+'件','競合（既存の画像を維持）：'+p.conflict.length+'件','参照なし（文書同期後に再読み込み可能）：'+p.unreferenced.length+'件','ZIPに実体がない画像：'+p.missing.length+'件',...(warnings.length?['注意：'+warnings.length+'項目',...warnings.slice(0,5)]:[]),'原稿・作品・既存画像は変更しません。読み込みますか？'].join('\n')
+}
+function result(p){return '画像'+p.add.size+'件を追加（同じ画像'+p.same.length+'件、競合'+p.conflict.length+'件、参照なし'+p.unreferenced.length+'件、不足'+p.missing.length+'件）'}
+async function apply(db,p){
+  if(!p.add.size)return;
+  // add(), not put(): an image written concurrently causes a transaction abort,
+  // and therefore the existing image is never replaced.
+  await B.write(db,['imgs'],t=>{const st=t.objectStore('imgs');for(const [key,blob] of p.add)st.add(blob,key)})
+}
+g.ImageTransferV1={exportImages,readImages,plan,preview,result,apply,sameBlob,uniqueIds};
+})(globalThis);
+</script>
+<script>
+(function(g){
+'use strict';
+const MAX_WIDTH=1280,MAX_EDGE=1920,TARGET=500*1024,INPUT_MAX=64*1024*1024, MAX_PIXELS=48*1000*1000;
+const fail=m=>{throw new Error(m)};
+function dimensions(w,h){
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)fail('画像の寸法が不正です。');
+  const k=Math.min(1,MAX_WIDTH/w,MAX_EDGE/Math.max(w,h));
+  return {width:Math.max(1,Math.min(MAX_WIDTH,Math.round(w*k))),height:Math.max(1,Math.min(MAX_EDGE,Math.round(h*k))),scaled:k<1}
+}
+// Avoid silently flattening animation. GIF is kept intact only if already small.
+// APNG/WebP animation is rejected for resizing (small APNG is kept as PNG).
+function formatInfo(a){
+  const png=a.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>a[i]===v);
+  const webp=a.length>=12&&String.fromCharCode(...a.subarray(0,4))==='RIFF'&&String.fromCharCode(...a.subarray(8,12))==='WEBP';
+  const gif=a.length>=6&&/^GIF8[79]a$/.test(String.fromCharCode(...a.subarray(0,6)));
+  const jpeg=a.length>=3&&a[0]===255&&a[1]===216&&a[2]===255;
+  let animated=gif, malformed=false,sourceWidth=0,sourceHeight=0;
+  const d=new DataView(a.buffer,a.byteOffset,a.byteLength);
+  if(png){
+    let p=8,ended=false;
+    while(p+12<=a.length){
+      const n=d.getUint32(p),tag=String.fromCharCode(...a.subarray(p+4,p+8));
+      if(n>a.length-p-12){malformed=true;break}
+      if(tag==='IHDR'&&n>=8){sourceWidth=d.getUint32(p+8);sourceHeight=d.getUint32(p+12)}
+      if(tag==='acTL')animated=true;
+      p+=12+n;if(tag==='IEND'){ended=true;break}
+    }if(!ended)malformed=true
+  }
+  if(webp){
+    let p=12;
+    while(p+8<=a.length){
+      const tag=String.fromCharCode(...a.subarray(p,p+4)),n=d.getUint32(p+4,true);
+      if(n>a.length-p-8){malformed=true;break}
+      if(tag==='ANIM'||tag==='ANMF'||(tag==='VP8X'&&n>=1&&(a[p+8]&2)))animated=true;
+      p+=8+n+(n&1)
+    }
+  }
+  if(gif&&a.length>=10){sourceWidth=d.getUint16(6,true);sourceHeight=d.getUint16(8,true)}
+  return {png,webp,gif,jpeg,animated,malformed,sourceWidth,sourceHeight};
+}
+function imageFromURL(url,revoke=false){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    const stop=()=>{if(revoke)URL.revokeObjectURL(url);img.onload=null;img.onerror=null};
+    img.onload=()=>{stop();resolve(img)};
+    img.onerror=()=>{stop();reject(new Error('画像の読み込みに失敗しました。'))};
+    img.src=url
+  })
+}
+async function loadImage(file){
+  // WebKit may reject object URLs for canvas-generated or recently selected
+  // files. Keep the fallback local and bounded; never fetch external media.
+  try{return await imageFromURL(URL.createObjectURL(file),true)}catch(e){}
+  if(file.size<=16*1024*1024){
+    try{
+      const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(file)});
+      if(typeof data==='string'&&data.startsWith('data:image/'))return await imageFromURL(data)
+    }catch(e){}
+  }
+  fail('この端末で画像を読み込めません。JPEGまたはPNGの軽量版を選んでください。')
+}
+function encode(canvas,type,quality){
+  return new Promise((resolve,reject)=>{
+    try{canvas.toBlob(b=>{if(b&&b.type===type)resolve(b);else reject(new Error('画像を変換できませんでした。'))},type,quality)}
+    catch(e){reject(e)}
+  })
+}
+function hasAlpha(ctx,w,h){
+  const data=ctx.getImageData(0,0,w,h).data;for(let i=3;i<data.length;i+=4)if(data[i]!==255)return true;return false
+}
+async function prepare(file){
+  if(!(file instanceof Blob)||!file.size||file.size>INPUT_MAX||!/^image\//.test(file.type||''))fail('画像ファイルを選んでください（入力上限64 MiB）。');
+  // Vector and executable/unknown media are not supported as new images.
+  if(!/^image\/(jpeg|jpg|png|gif|webp|avif|heic|heif|bmp|tiff|x-tiff|x-icon)$/i.test(file.type))fail('未対応の画像形式です。JPEG・PNG等を選んでください。');
+  const raw=new Uint8Array(await file.arrayBuffer()),info=formatInfo(raw);
+  if(info.malformed)fail('画像のファイル構造が不正です。');
+  if(info.sourceWidth*info.sourceHeight>MAX_PIXELS)fail('画像が大きすぎます。先に縮小した画像を選んでください。');
+  const img=await loadImage(file),w=img.naturalWidth,h=img.naturalHeight;
+  if(w*h>MAX_PIXELS)fail('画像が大きすぎます。先に縮小した画像を選んでください。');
+  const size=dimensions(w,h);
+  if(info.animated){
+    if((info.gif||info.png)&&!size.scaled&&file.size<=TARGET){
+      const type=info.gif?'image/gif':'image/png';
+      return {...size,blob:file.type===type?file:new Blob([file],{type}),notice:'アニメーションを維持するため再圧縮していません。'}
+    }
+    fail('アニメーションを失わないため自動変換しません。軽量なGIF・PNGまたは静止画を選んでください。');
+  }
+  // Already lightweight compatible still image: avoid degrading it by recompression.
+  if(!size.scaled&&file.size<=TARGET&&(info.jpeg||info.png)){
+    const type=info.png?'image/png':'image/jpeg';
+    return {...size,blob:file.type===type?file:new Blob([file],{type}),notice:''}
+  }
+  const c=document.createElement('canvas');c.width=size.width;c.height=size.height;
+  const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)fail('画像の軽量化に失敗しました。');
+  try{
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,size.width,size.height);
+    const type=info.png||hasAlpha(ctx,size.width,size.height)?'image/png':'image/jpeg';
+    let blob=await encode(c,type,0.85);
+    if(type==='image/jpeg'&&blob.size>TARGET){const lower=await encode(c,type,0.80);if(lower.size<blob.size)blob=lower}
+    // Preserve already appropriately sized source when reencoding would increase size.
+    const sourceType=info.png?'image/png':info.jpeg?'image/jpeg':null;
+    if(!size.scaled&&sourceType===type&&file.size<=blob.size)blob=file.type===type?file:new Blob([file],{type});
+    return {...size,blob,notice:blob.size>TARGET?'画質を優先したため容量目安500KBを超えています。':''}
+  }finally{c.width=1;c.height=1}
+}
+g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
+})(globalThis);
+</script>
 <style>
 /* Layout: カテゴリ › メモの一覧 › 開いたメモ。iPhoneは1面ずつ、iPadの縦は一覧とメモの2列、iPadの横とMacは3列 */
 :root{
@@ -372,6 +532,16 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hidebar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
 .lnk{min-height:30px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--fg);font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
 .outline{margin:12px 0 0 -6px}
+.memo-images{display:flex;flex-direction:column;gap:16px;margin-top:18px}
+.memo-images[hidden]{display:none}
+.memo-image{display:block;width:100%;border:0;background:transparent;padding:0;text-align:left;color:var(--fg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.memo-image img{display:block;width:auto;max-width:100%;height:auto;max-height:min(70vh,640px);object-fit:contain;pointer-events:none}
+.memo-image .missing{display:block;color:var(--muted);font-size:13px;padding:12px 0}
+.memo-images.list-sorting .memo-image{transition:transform .15s ease}
+.memo-images .memo-image.list-dragging{cursor:grabbing;transition:none;position:relative;z-index:2;background:var(--surface);border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.12),0 8px 20px rgba(0,0,0,.14)}
+.memo-image-viewer img{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:0 auto}
+.memo-image-viewer .lst{margin-top:12px}
+
 .architems{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-top:20px;padding:0 10px 0 6px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:13px}
 .architems:hover{background:var(--sunken)}
 .mempty{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;font-size:14px;line-height:1.8;color:var(--muted);text-align:center}
@@ -964,6 +1134,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .lst>button.li:hover{background:var(--sunken);box-shadow:-8px 0 0 var(--sunken),8px 0 0 var(--sunken)}
 .lst>.li.fi{padding-right:0}
 .sheet>.lst+.lst{margin-top:6px}
+
 /* 設定 */
 .sheet.panel{gap:22px}
 .sheet.panel .pgroup{gap:0}
@@ -1422,6 +1593,7 @@ function createWritingSettingsMenu(o){
         <span class="spacer"></span>
         <button type="button" class="ib" id="bUndo" data-op="undo" aria-label="戻す" title="戻す（⌘Z）" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
         <button type="button" class="ib" id="bRedo" data-op="redo" aria-label="やり直す" title="やり直す（⇧⌘Z）" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+        <button type="button" class="ib" id="bAddContent" aria-label="メモに追加" title="メモに追加" aria-haspopup="menu" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" class="ib" id="bMenu" aria-label="メモの操作"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg></button>
         <button type="button" class="ib" id="bKbd" data-op="close" aria-label="キーボードを閉じる" title="キーボードを閉じる" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="9" rx="1.5"/><path d="M6 7h.5M9.75 7h.5M13.5 7h.5M7 10h6M7 15.5l3 2 3-2"/></svg></button>
       </div>
@@ -1431,11 +1603,12 @@ function createWritingSettingsMenu(o){
           <div class="abanner" id="abanner" hidden><span>アーカイブしたメモです。</span><button type="button" class="lnk" id="bUnarch">一覧に戻す</button></div>
           <div class="lwrap"><textarea id="mt" class="mt" rows="1" placeholder="無題のメモ" aria-label="メモの名前" enterkeyhint="next"></textarea><div class="lview mtv" hidden></div></div>
           <div class="lwrap lwb"><textarea id="mb" class="mb" rows="1" placeholder="本文" aria-label="本文"></textarea><div class="lview mbv" hidden></div></div>
-          <button type="button" class="expand" id="bExpand" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h10M7 10h10M7 15h10"/></svg>アウトライン</button>
+
           <div class="hidebar" id="hidebar" hidden><span id="hidecnt"></span><button type="button" class="lnk" id="bHideShow">表示する</button></div>
           <div class="outline" id="outline"></div>
           <div class="dropline" id="dropline" hidden></div>
           <button type="button" class="architems" id="bArchItems" hidden><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8M8.5 11h3"/></svg><span id="archItemsN"></span></button>
+          <div id="memoImages" class="memo-images" hidden aria-label="画像"></div>
           <div class="ftools" id="ftools" role="toolbar" aria-label="項目の操作" hidden>
             <button type="button" class="gm" data-op="outdent" aria-label="字上げ"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M6.5 7.5 3.5 10l3 2.5"/></svg></button>
             <button type="button" class="gm" data-op="indent" aria-label="字下げ"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14M10 10h7M10 15.5h7M3.5 7.5l3 2.5-3 2.5"/></svg></button>
@@ -1451,13 +1624,16 @@ function createWritingSettingsMenu(o){
         </div>
       </div>
       <div class="mempty" id="mempty" hidden>メモを選ぶか、新しく書いてください。</div>
-      <div class="keys" id="keys" aria-label="キー操作"><span><b>Return</b>次の項目</span><span><b>Tab</b>字下げ</span><span><b>⇧Tab</b>字上げ</span><span><b>⌘↑↓</b>移動</span><span><b>⌘.</b>開閉</span><span><b>⌘Return</b>打ち消し線</span><span><b>⌘Z</b>戻す</span></div>
+
     </section>
   </div>
 </div>
 
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Tebikae"></div></div>
 <input type="file" id="fileIn" accept=".zip,.json,application/zip,application/json" hidden>
+<input type="file" id="memoImageIn" accept="image/*" multiple hidden>
+<input type="file" id="memoImageTransferIn" accept=".zip,application/zip" hidden>
+<div id="contentAddMenu" class="writing-settings-menu" role="menu" aria-label="メモに追加" hidden></div>
 <div class="ctx" id="ctx" role="menu" aria-label="メモの操作" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="ghost" id="ghost" aria-hidden="true" hidden></div>
@@ -1465,7 +1641,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.15';
+var VERSION='1.63.16';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -1568,7 +1744,15 @@ function itemsOf(m){
   (function walk(p, par){ p.ch.forEach(function(c){ items.push({ id:c.id, p:par, t:c.t, h:c.h, c:!!c.c, x:!!c.x, a:!!c.a }); walk(c, c.id); }); })(m.root, '');
   return items;
 }
-function serialize(m){ return { app:'Tebikae', v:2, title:m.title, body:m.body, cat:m.cat, created:m.created, updated:m.updated, order:m.order, archived:!!m.archived, hideDone:!!m.hideDone, items:itemsOf(m) }; }
+function memoImages(m){return Array.isArray(m?.images)?m.images:[]}
+function checkedMemoImages(value){
+  if(value===undefined)return undefined;
+  const rows=BackupV1.unique(value,'画像参照');
+  return rows.map(x=>({id:x.id,name:BackupV1.str(x.name,'画像名','画像')||'画像'}));
+}
+function serialize(m){ var d={ app:'Tebikae', v:2, title:m.title, body:m.body, cat:m.cat, created:m.created, updated:m.updated, order:m.order, archived:!!m.archived, hideDone:!!m.hideDone, items:itemsOf(m) };
+  if(Array.isArray(m.images))d.images=checkedMemoImages(m.images);return d;
+}
 function deserialize(id, d){
   d=d||{};
   var root={ id:'', ch:[] }, map=new Map(), items=Array.isArray(d.items)?d.items:[];
@@ -1580,7 +1764,8 @@ function deserialize(id, d){
     map.set(node.id, node); ((it.p && map.get(it.p)) || root).ch.push(node);
   });
   var created=+d.created||Date.now();
-  return { id:id, title:String(d.title||''), body:String(d.body||''), cat:String(d.cat||''), created:created, updated:+d.updated||0, order:(d.order!=null && isFinite(+d.order)) ? +d.order : -created, archived:!!d.archived, hideDone:!!d.hideDone, root:root };
+  var m={ id:id, title:String(d.title||''), body:String(d.body||''), cat:String(d.cat||''), created:created, updated:+d.updated||0, order:(d.order!=null && isFinite(+d.order)) ? +d.order : -created, archived:!!d.archived, hideDone:!!d.hideDone, root:root };
+  if(d.images!==undefined)m.images=checkedMemoImages(d.images);return m;
 }
 function cur(){ return S.cur ? (S.memos.get(S.cur)||null) : null; }
 function catName(id){ if(!id) return '未分類'; var c=S.cats.find(function(c){ return c.id===id; }); return c ? (c.name||'無題のカテゴリ') : '未分類'; }
@@ -1727,14 +1912,16 @@ var LOCAL_KEY='tebikae-state';
 function stateStr(){ return JSON.stringify({ v:1, cats:S.cats, memos:Array.from(S.memos.values()).map(function(m){ var d=serialize(m); d.id=m.id; return d; }), meta:M, trash:S.trash, retired:S.retired }); }
 var persistedState, persistTail=Promise.resolve(), protectionBusy=false, legacyHistoryPresent=false;
 
-function persistSnapshot(str){
+function memoImageKey(id){return "memo-image:"+BackupV1.id(id)}
+function getMemoImage(id){return IDB.get(memoImageKey(id))}
+function persistSnapshot(str,assets){
   if(!IDB.db) return Promise.reject(new Error('端末保存領域を開けません。'));
   savingCount++;
   var task=persistTail.then(async function(){
     await BAK.write(IDB.db,['kv'],function(tx){
       var st=tx.objectStore('kv'),r=st.get('state');r.onsuccess=function(){
         if(r.result!==persistedState){tx.abort();return;}
-        var v=JSON.parse(str);st.put(str,'state');st.put({trash:v.trash,retired:v.retired,uid:v.meta.uid},'trash-v2');
+        var v=JSON.parse(str);if(assets)for(const [id,blob] of assets)st.add(blob,memoImageKey(id));st.put(str,'state');st.put({trash:v.trash,retired:v.retired,uid:v.meta.uid},'trash-v2');
       };
     });
     persistedState=str;
@@ -1790,10 +1977,10 @@ async function protect(fn,fromSync){
   }catch(e){localError=true;throw e}
   finally{protectionBusy=false;document.body.inert=prev;if(editPending&&!localError)localSoon();paintStatus();setTimeout(syncDirty,100)}
 }
-async function commitProtected(snap,before,publish){
+async function commitProtected(snap,before,publish,assets){
   if(stateStr()!==before)throw new Error('データが変更されました。');
   var str=JSON.stringify(snap);
-  await persistSnapshot(str);
+  await persistSnapshot(str,assets);
   publish(); // update only after IndexedDB transaction completed
 }
 function protectionError(e){toast('操作を完了できませんでした：'+(e&&e.message||'端末保存エラー'))}
@@ -1936,6 +2123,7 @@ function writeCloud(s,id,before,doc){
   return cloudRequest(s,id,'PATCH',condition,doc);
 }
 function dataOnly(v){var d={...v};delete d.dev;delete d.rev;delete d.syncOp;return d}
+function preserveKnownImages(local,remote,meta){return remote.images===undefined&&memoImages(local).length>0&&!meta.dirty&&!meta.pending}
 function normalizedDoc(id,v){
   return id==='_meta'?{app:'Tebikae',categories:backupCats(v.categories)}:serialize(deserialize(id,v));
 }
@@ -2084,9 +2272,10 @@ async function applyRemoteMemo(id,v,fromSync,session,confirmed){
       cid=uid();mine=deserialize(cid,serialize(loc));mine.title=(loc.title.trim()||'無題のメモ')+'（競合版・'+DEVICE()+'）';mine.order=loc.order-0.5;mine.created=mine.updated=Date.now();
       snap.memos.push({...serialize(mine),id:cid});snap.meta.memos[cid]={base:0,dirty:true,seq:1};
     }
-    var n=deserialize(id,v);
+    var n=deserialize(id,v),keepImages=preserveKnownImages(loc,v,meta);
+    if(keepImages)n.images=checkedMemoImages(loc.images);
     snap.memos=snap.memos.map(function(d){return d.id===id?{...serialize(n),id:id}:d});
-    meta.base=+v.rev||0;meta.fp=r.fp;meta.dirty=false;delete meta.pending;
+    meta.base=+v.rev||0;meta.fp=r.fp;meta.dirty=keepImages;if(keepImages)meta.seq=(meta.seq||0)+1;delete meta.pending;
     snap.meta.lastConfirmed=Date.now();assertSession(s);
     await commitProtected(snap,before,function(){
       S.held.delete(id);cancelJob('m:'+id);S.memos.set(id,n);M.memos[id]=meta;M.lastConfirmed=snap.meta.lastConfirmed;H.delete(id);
@@ -2341,7 +2530,7 @@ function vtx(rw, fn){
 }
 function verOf(id){ return vtx('readonly', function(s){ return s.index('doc').getAll(id); }).then(function(a){ return (a||[]).sort(function(x, y){ return y.at-x.at; }); }); }
 function verHash(str){ var h=2166136261; for(var i=0; i<str.length; i++){ h^=str.charCodeAt(i); h=Math.imul(h, 16777619); } return (h>>>0).toString(36)+':'+str.length; }
-function isBlank(m){return !m.title.trim()&&!m.body.trim()&&!m.root.ch.length;}
+function isBlank(m){return !m.title.trim()&&!m.body.trim()&&!m.root.ch.length&&!memoImages(m).length;}
 function historyContent(d){var x={...d};delete x.updated;delete x.app;delete x.v;return BAK.canonical(x);}
 function historyOwner(){return M.uid||'local';}
 function ownedVersion(x){return !x.owner||x.owner==='local'||x.owner===historyOwner();}
@@ -2439,7 +2628,7 @@ async function restoreVersion(id,x){
     if(!visibleVersion(x)||x.doc!==id)throw new Error('この版を読み込めません。');
     await protect(async function(snap,before){
       var m=S.memos.get(id);if(!m)throw new Error('メモがありません。');
-      var n=deserialize(id,JSON.parse(x.body));n.order=m.order;n.archived=m.archived;n.cat=m.cat;n.created=m.created;n.updated=Date.now();
+      var n=deserialize(id,JSON.parse(x.body));if(Array.isArray(m.images)&&!Array.isArray(n.images))n.images=[];n.order=m.order;n.archived=m.archived;n.cat=m.cat;n.created=m.created;n.updated=Date.now();
       await verSave(m,'before',true);
       snap.memos=snap.memos.map(function(d){return d.id===id?{...serialize(n),id:id}:d});
       var meta=snap.meta.memos[id]||{base:0,seq:0};meta.dirty=true;meta.seq++;snap.meta.memos[id]=meta;
@@ -2650,7 +2839,7 @@ function syncSection(s){
       var out=li('ログアウト', null, false, signOutNow, 'dan'); out.disabled=syncBusy;
       var now=li('今すぐ同期',null,false,syncNow);now.id='sync-now';
       var rows=syncDetailRows();box.append(lst(who,...rows.children,now,out));paintSyncDetails(box);styleCommonSettings(s);
-      var scope=el('p','small cm-note','同期対象：メモ・カテゴリ');scope.append(el('br'),document.createTextNode('端末のみ：履歴・ゴミ箱'));box.append(scope);
+      var scope=el('p','small cm-note','同期対象：メモ・カテゴリ・画像の参照情報');scope.append(el('br'),document.createTextNode('端末のみ：画像ファイル・履歴・ゴミ箱'));box.append(scope);
       if(M.cats.conflict){var cc=lst(li('カテゴリの競合を確認',null,true,showCategoryConflict));cc.classList.add('catconflict');box.append(cc);styleCommonSettings(s);}
       var er2=el('p','small syer'); var e2=lastError||activeSyncError(),t2=e2?errorText(e2):''; er2.textContent=t2; er2.hidden=!t2; box.append(er2);
       return;
@@ -2707,7 +2896,7 @@ async function rescueLocal(){
   if(ownerLocked())return;
   // A portable legacy JSON of the current in-memory documents; never claim it is
   // the complete backup of history or of the server.
-  try{await saveFile('Tebikae-編集中データ退避-'+ymd(new Date())+'.json',JSON.stringify({app:'Tebikae',version:VERSION,categories:S.cats,memos:backupCurrent()},null,2),'application/json');toast('編集中のメモを退避しました。履歴・ゴミ箱は含みません。');}
+  try{await saveFile('Tebikae-編集中データ退避-'+ymd(new Date())+'.json',JSON.stringify({app:'Tebikae',version:VERSION,categories:S.cats,memos:backupCurrent()},null,2),'application/json');toast('編集中のメモを退避しました。画像ファイル・履歴・ゴミ箱は含みません。');}
   catch(e){toast('退避ファイルを保存できませんでした。');}
 }
 function ownerLocked(){return !!M.uid&&(!Store.authKnown||!Store.user||Store.user.uid!==M.uid);}
@@ -2719,7 +2908,7 @@ function updateOwnerLock(){
   $('ownerMessage').textContent=checking?'読み込み中…':'この端末のメモはアカウントに関連付けられています。元のアカウントでログインしてください。';
   $('ownerLogin').hidden=checking||!locked;
   $('bSearch').hidden=locked;$('q').disabled=locked;
-  if(locked){S.cur=null;S.view='list';closeSheet();}
+  if(locked){S.cur=null;S.view='list';closeSheet();renderMemoImages(null,true);closeContentMenu();}
   else if(S.mode==='ready')render();
 }
 
@@ -2731,7 +2920,7 @@ function resetPass(){
 
 /* ---------- 描画 ---------- */
 function render(){
-  if(ownerLocked())return;
+  if(ownerLocked()){renderMemoImages(null,true);closeContentMenu();return;}
   if(S.cur && !S.memos.has(S.cur)){ S.cur=null; S.view='list'; }
   app.dataset.view=S.view; renderSide(); renderTabs(); renderList(); renderMemo();
 }
@@ -2832,8 +3021,7 @@ function fmtDate(t){
 function renderMemo(){
   var m=cur(), has=!!m;
   mscroll.hidden=!has; $('mempty').hidden=has || NARROW.matches; $('mhead').style.visibility=has?'':'hidden';
-  $('keys').style.display = has ? '' : 'none';
-  if(!has){ $('wtools').hidden=true; ftools.hidden=true; outline.textContent=''; return; }
+  if(!has){ $('wtools').hidden=true; ftools.hidden=true; outline.textContent=''; renderMemoImages(null);closeContentMenu();return; }
   reindex(m); hist(m);
   var cn=catName(memoCat(m));
   $('chipName').textContent=cn; $('chipName2').textContent=cn;
@@ -2844,13 +3032,12 @@ function renderMemo(){
   if(document.activeElement!==mb || mb.value!==m.body) mb.value=m.body;
   paintTA(mt); paintTA(mb); paintBody();
   var vis=m.root.ch.filter(shown), ac=countA(m.root), hx=m.hideDone ? countX(m.root) : 0;
-  $('bExpand').hidden = vis.length>0 || hx>0;
   $('hidebar').hidden=!hx; $('hidecnt').textContent='打ち消し線の項目を'+hx+'件隠しています';
   $('bArchItems').hidden=!ac; $('archItemsN').textContent='アーカイブした項目　'+ac+'件';
-  $('wtools').hidden = !(vis.length>0);
+  var f=curFocus();$('wtools').hidden=!(vis.length>0&&f&&f.f==='tx');
   outline.textContent='';
   var frag=document.createDocumentFragment(); vis.forEach(function(c){ frag.append(build(c)); }); outline.append(frag);
-  sizeAll(); updUR();
+  renderMemoImages(m);sizeAll(); updUR();
   if(!ftools.hidden) placeTools();
 }
 function build(c){
@@ -2875,7 +3062,7 @@ function build(c){
 function autosize(ta){ if(!ta.offsetParent) return; ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; }
 function sizeAll(){ autosize(mt); autosize(mb); }
 /* 本文の欄を隠すのは、本文が空で、アウトラインに（アーカイブしていない）項目があり、本文を書いていないとき */
-function bodyQuiet(){ var m=cur(); return !!m && !m.body.trim() && m.root.ch.some(function(c){ return !c.a; }) && document.activeElement!==mb; }
+function bodyQuiet(){ var m=cur(); return !!m && !m.body.trim() && (m.root.ch.some(function(c){ return !c.a; })||memoImages(m).length>0) && document.activeElement!==mb; }
 function paintBody(){ mb.parentNode.classList.toggle('quiet', bodyQuiet()); }
 function openBody(pos){ mb.parentNode.classList.remove('quiet'); autosize(mb); focusEl(mb, pos); }
 /* アウトラインの一番上から上へ移るとき、本文の欄が隠れていればタイトルへ */
@@ -2942,7 +3129,7 @@ function focusItem(id, pos){ focusEl($('t-'+id), pos); }
 function restore(f){ if(!f) return; if(f.f==='mt') focusEl(mt, f.pos); else if(f.f==='mb') openBody(f.pos); else if(idx.has(f.id) && isVisible(f.id)) focusItem(f.id, f.pos); }
 
 /* ---------- 戻す・やり直す ---------- */
-function stateOf(m){ return JSON.stringify({ title:m.title, body:m.body, cat:m.cat, hideDone:!!m.hideDone, archived:!!m.archived, items:itemsOf(m) }); }
+function stateOf(m){ return JSON.stringify({ title:m.title, body:m.body, cat:m.cat, hideDone:!!m.hideDone, archived:!!m.archived, items:itemsOf(m), images:memoImages(m) }); }
 function hist(m){ var h=H.get(m.id); if(!h){ h={ st:[stateOf(m)], pos:0 }; H.set(m.id, h); } return h; }
 function snapNow(){
   clearTimeout(snapTimer); snapPending=false;
@@ -2955,8 +3142,8 @@ function scheduleSnap(){ clearTimeout(snapTimer); snapPending=true; snapTimer=se
 function updUR(){ var m=cur(), h=m && H.get(m.id); $('bUndo').disabled=!h || (h.pos<=0 && !snapPending); $('bRedo').disabled=!h || snapPending || h.pos>=h.st.length-1; }
 function applyState(m, st){
   var d=JSON.parse(st), f=curFocus();
-  var n=deserialize(m.id, { title:d.title, body:d.body, cat:d.cat, hideDone:d.hideDone, archived:d.archived, items:d.items, created:m.created });
-  m.title=n.title; m.body=n.body; m.cat=n.cat; m.hideDone=n.hideDone; m.archived=n.archived; m.root=n.root;
+  var n=deserialize(m.id, { title:d.title, body:d.body, cat:d.cat, hideDone:d.hideDone, archived:d.archived, items:d.items, images:d.images, created:m.created });
+  m.title=n.title; m.body=n.body; m.cat=n.cat; m.hideDone=n.hideDone; m.archived=n.archived; m.root=n.root; if(Array.isArray(m.images)||memoImages(n).length)m.images=memoImages(n);
   m.updated=Date.now(); markDirty(m.id);
   render(); if(f) restore(f); updUR();
 }
@@ -3142,7 +3329,7 @@ mb.addEventListener('keydown', function(e){
   if(e.key==='ArrowUp' && onFirstLine(mb)){ e.preventDefault(); focusEl(mt, null); return; }
   if(e.key==='ArrowDown' && onLastLine(mb)){ var v=visible(); if(v.length){ e.preventDefault(); focusItem(v[0], 0); } }
 });
-$('bExpand').addEventListener('click', addFirst);
+
 $('bHideShow').addEventListener('click', function(){ var m=cur(); if(!m) return; m.hideDone=false; commit(); });
 $('bArchItems').addEventListener('click', openArchItems);
 $('bUnarch').addEventListener('click', function(){ var m=cur(); if(!m) return; m.archived=false; touch(m); snapNow(); render(); toast('一覧に戻しました'); });
@@ -3217,9 +3404,9 @@ outline.addEventListener('pointercancel', function(e){ if(idrag && e.pointerId==
 /* ---------- 道具 ---------- */
 /* キーボードを閉じるボタン：指で操作する端末で、題名・本文・アウトラインを書いている間だけ出す（1.37） */
 var COARSE=window.matchMedia('(pointer: coarse)');
-function kbdBtn(on){ var k=$('bKbd'); if(k) k.hidden=!(on && COARSE.matches); var f=curFocus(); $('mhead').classList.toggle('editing', !!(f && f.f==='tx')); }
-document.addEventListener('focusin', function(){ var f=curFocus(); if(f){ S.last=f; showTools(true); } kbdBtn(!!f); });
-document.addEventListener('focusout', function(){ setTimeout(function(){ if(!curFocus()){ showTools(false); kbdBtn(false); } }, 150); });
+function kbdBtn(on){ var k=$('bKbd'); if(k) k.hidden=!(on && COARSE.matches); var f=curFocus(); $('mhead').classList.toggle('editing', !!(f && f.f==='tx')||!!document.activeElement?.closest?.('#wtools')); }
+document.addEventListener('focusin', function(e){ var f=curFocus();if(f)S.last=f;showTools(!!(f&&f.f==='tx')||!!e.target.closest?.('#wtools'));kbdBtn(!!f); });
+document.addEventListener('focusout', function(){ setTimeout(function(){ var f=curFocus();if(!f&&!document.activeElement?.closest?.('#wtools')){ showTools(false); kbdBtn(false); } }, 150); });
 document.addEventListener('selectionchange', function(){
   var f=curFocus(); if(!f) return; S.last=f;
   var a=document.activeElement, sel=a.isContentEditable && !collapsed(a);
@@ -3249,7 +3436,7 @@ function doTool(k){
   bar.addEventListener('click', function(e){ var b=e.target.closest('[data-op]'); if(b && !b.disabled) doTool(b.dataset.op); });
 });
 function showTools(on){
-  var L=S.last, show=on && NARROW.matches && S.view==='memo' && !!L && L.f==='tx' && idx.has(L.id);
+  var L=S.last, active=on&&!!L&&L.f==='tx'&&idx.has(L.id),show=active&&NARROW.matches&&S.view==='memo';$('wtools').hidden=!active;
   ftools.hidden=!show; if(!show) ftools.classList.remove('sel'); else placeTools();
 }
 function placeTools(){
@@ -3806,7 +3993,7 @@ $('bMenu').addEventListener('click', function(){
 function setAll(collapse){ var m=cur(); (function walk(p){ p.ch.forEach(function(c){ if(c.ch.length) c.c=collapse; walk(c); }); })(m.root); commit(); }
 function cloneTree(p){ return p.ch.map(function(c){ return { id:uid(), t:c.t, h:c.h, c:c.c, x:c.x, a:c.a, ch:cloneTree(c) }; }); }
 function duplicate(m){
-  var n=newMemo((m.title.trim()||'無題のメモ')+'のコピー', m.cat); n.order=m.order-0.5; n.body=m.body; n.hideDone=m.hideDone; n.root={ id:'', ch:cloneTree(m.root) };
+  var n=newMemo((m.title.trim()||'無題のメモ')+'のコピー', m.cat); n.order=m.order-0.5; n.body=m.body; n.hideDone=m.hideDone; n.root={ id:'', ch:cloneTree(m.root) };if(Array.isArray(m.images))n.images=checkedMemoImages(m.images);
   S.memos.set(n.id, n); touch(n); openMemo(n.id); toast('複製しました');
 }
 function archiveMemo(m){
@@ -3838,6 +4025,147 @@ function copyText(m, msg){
   try{ navigator.clipboard.writeText(t).then(function(){ msg.textContent='コピーしました。'; }, fail); }catch(e){ fail(); }
 }
 
+/* ---------- メモに追加／端末内の画像 ---------- */
+const addContentMenu=$('contentAddMenu'),addContentButton=$('bAddContent'),memoImageArea=$('memoImages');
+let imageRenderKey=null,imageURLs=new Map(),addingMemoImages=false;
+function closeContentMenu(restore=false){addContentMenu.hidden=true;addContentButton.setAttribute('aria-expanded','false');if(restore&&!ownerLocked()&&cur())addContentButton.focus({preventScroll:true})}
+function contentAddItems(m){
+  const out=[];
+  if(!m.body.trim()&&(m.root.ch.some(c=>!c.a)||memoImages(m).length))out.push(['本文を書く',()=>openBody(null)]);
+  if(!m.root.ch.some(c=>!c.a))out.push(['アウトラインを追加',addFirst]);
+  out.push(['画像を追加',()=>{$('memoImageIn').value='';$('memoImageIn').click()}]);
+  return out;
+}
+function openContentMenu(keyboard){
+  const m=cur();if(!m||ownerLocked())return;addContentMenu.replaceChildren();
+  for(const [label,action] of contentAddItems(m)){
+    const row=el('button','wsm-item');row.type='button';row.setAttribute('role','menuitem');
+    row.append(el('span','wsm-check'),el('span','wsm-label',label));
+    row.addEventListener('click',()=>{closeContentMenu();if(cur()===m&&!ownerLocked())action()});addContentMenu.append(row);
+  }
+  addContentMenu.toggleAttribute('data-keyboard',keyboard);addContentMenu.hidden=false;addContentButton.setAttribute('aria-expanded','true');placeWritingToolbarRoot(addContentMenu,addContentButton);
+  if(keyboard)addContentMenu.querySelector('button')?.focus({preventScroll:true});
+}
+addContentButton.addEventListener('click',e=>{if(addContentMenu.hidden)openContentMenu(e.detail===0);else closeContentMenu()});
+document.addEventListener('pointerdown',e=>{if(!addContentMenu.hidden&&!addContentMenu.contains(e.target)&&!addContentButton.contains(e.target))closeContentMenu()},true);
+document.addEventListener('keydown',e=>{if(!addContentMenu.hidden)writingToolbarMenuKey(e,addContentMenu,null,{close:closeContentMenu})},true);
+window.addEventListener('resize',()=>{if(!addContentMenu.hidden)placeWritingToolbarRoot(addContentMenu,addContentButton)});
+document.addEventListener('scroll',()=>{if(!addContentMenu.hidden)closeContentMenu()},{capture:true,passive:true});
+
+function sameImageOwner(owner){return !ownerLocked()&&historyOwner()===owner.owner&&(Store.user?.uid||null)===owner.user}
+function imageOwner(){return {owner:historyOwner(),user:Store.user?.uid||null}}
+function clearMemoImageURLs(){for(const url of imageURLs.values())URL.revokeObjectURL(url);imageURLs.clear()}
+function renderMemoImages(m,force=false){
+  const refs=ownerLocked()?[]:memoImages(m),key=m&&!ownerLocked()?JSON.stringify([m.id,refs]):null;
+  if(!force&&key===imageRenderKey)return;
+  imageRenderKey=key;closeContentMenu();clearMemoImageURLs();memoImageArea.replaceChildren();memoImageArea.hidden=!refs.length;
+  if(!refs.length)return;
+  const owner=imageOwner();
+  for(const ref of refs){
+    const row=el('button','memo-image');row.type='button';row.dataset.id=ref.id;row.setAttribute('aria-label',ref.name);row.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown');row.append(el('span','missing','画像を読み込み中…'));memoImageArea.append(row);
+    getMemoImage(ref.id).then(blob=>{
+      if(!row.isConnected||cur()?.id!==m.id||imageRenderKey!==key||!sameImageOwner(owner))return;
+      if(!(blob instanceof Blob)){row.replaceChildren(el('span','missing',ref.name+' — この端末には画像がありません'));return}
+      const url=URL.createObjectURL(blob);imageURLs.set(ref.id,url);
+      const img=el('img');img.src=url;img.alt=ref.name;img.draggable=false;
+      img.onerror=()=>{if(row.isConnected){URL.revokeObjectURL(url);imageURLs.delete(ref.id);row.replaceChildren(el('span','missing',ref.name+' — 画像を表示できません'))}};
+      row.replaceChildren(img);
+    }).catch(()=>{if(row.isConnected)row.replaceChildren(el('span','missing','画像を読み込めません'))});
+  }
+}
+function changeMemoImages(m,next){
+  if(cur()!==m||ownerLocked()||protectionBusy||BackupV1.runLocked.busy)return false;
+  snapNow();m.images=checkedMemoImages(next);commit();return true;
+}
+function openMemoImage(id){
+  const m=cur(),ref=memoImages(m).find(x=>x.id===id);if(!ref||ownerLocked())return;
+  openSheet(s=>{
+    s.classList.add('panel','memo-image-viewer');s.append(el('h2',null,ref.name));closeX(s);
+    const url=imageURLs.get(id);
+    if(url){const img=el('img');img.src=url;img.alt=ref.name;s.append(img)}
+    else{s.append(el('p','small','この端末には画像がありません。'));s.append(lst(li('画像データを読み込む',null,false,()=>{closeSheet();$('memoImageTransferIn').value='';$('memoImageTransferIn').click()})))}
+    s.append(lst(li('画像を削除',null,false,()=>{
+      if(cur()===m&&!ownerLocked()&&confirm('このメモから画像を削除しますか？')){closeSheet();changeMemoImages(m,memoImages(m).filter(x=>x.id!==id))}
+    },'dan')));
+  });
+}
+memoImageArea.addEventListener('click',e=>{const r=e.target.closest('.memo-image');if(r)openMemoImage(r.dataset.id)});
+async function addMemoImages(files){
+  const m=cur(),owner=imageOwner();if(!m||ownerLocked()||!files.length||addingMemoImages)return;
+  if(!IDB.db){toast('端末保存領域を開けません。');return}
+  addingMemoImages=true;
+  try{
+    const assets=new Map(),refs=[],notices=new Set();
+    for(const file of files){
+      const prepared=await WriterImageV1.prepare(file);
+      if(cur()!==m||!sameImageOwner(owner))throw Error('編集中のメモまたはアカウントが変わりました。');
+      let id;do{id='i'+BackupV1.random()}while(assets.has(id)||await getMemoImage(id));
+      const name=(file.name||'画像').replace(/[\r\n]/g,' ').slice(0,200)||'画像';
+      assets.set(id,prepared.blob);refs.push({id,name});if(prepared.notice)notices.add(prepared.notice);
+    }
+    await protect(async(snap,before)=>{
+      if(cur()!==m||!sameImageOwner(owner))throw Error('編集中のメモまたはアカウントが変わりました。');
+      snapNow();const next=[...memoImages(m),...refs],updated=Date.now(),row=snap.memos.find(x=>x.id===m.id);
+      if(!row)throw Error('メモを確認できません。');
+      row.images=next;row.updated=updated;
+      const meta=snap.meta.memos[m.id]||{base:0,dirty:false,seq:0};meta.dirty=true;meta.seq=(meta.seq||0)+1;snap.meta.memos[m.id]=meta;
+      await commitProtected(snap,before,()=>{m.images=next;m.updated=updated;M.memos[m.id]=meta;snapNow();render()},assets);
+    });
+    toast('画像を'+refs.length+'件追加しました'+(notices.size?'。'+[...notices].join(' '):''));
+  }catch(e){toast('画像を追加できません：'+(e?.message||'端末保存エラー'))}
+  finally{addingMemoImages=false}
+}
+$('memoImageIn').addEventListener('change',function(){const files=[...this.files];this.value='';addMemoImages(files)});
+function installListReorder(list,selector,allowed,onMove){
+  let drag=null;
+  const rows=()=>Array.from(list.children).filter(r=>r.matches(selector));
+  const scroller=el=>{for(let e=el;e;e=e.parentElement){const o=getComputedStyle(e).overflowY;if((o==='auto'||o==='scroll')&&e.scrollHeight>e.clientHeight)return e}return null};
+  const clear=d=>{list.classList.remove('list-sorting');d.rows.forEach(r=>{r.style.transform='';r.classList.remove('list-dragging')})};
+  const scrollTop=d=>d.sc?d.sc.scrollTop:0;
+  const update=()=>{
+    const d=drag,dy=d.y-d.y0+scrollTop(d)-d.s0,mid=d.top[d.from]+d.h[d.from]/2+dy;
+    d.row.style.transform='translateY('+dy+'px)';
+    let to=d.from;
+    for(let j=d.from+1;j<d.rows.length;j++){if(mid>d.top[j]+d.h[j]/2)to=j;else break}
+    if(to===d.from)for(let j=d.from-1;j>=0;j--){if(mid<d.top[j]+d.h[j]/2)to=j;else break}
+    d.to=to;
+    d.rows.forEach((r,j)=>{if(j===d.from)return;const shift=j>d.from&&j<=to?-d.step:j<d.from&&j>=to?d.step:0;r.style.transform=shift?'translateY('+shift+'px)':''});
+  };
+  installHoldDrag(list,target=>{
+    const row=target.closest(selector);return row&&row.parentElement===list&&allowed()&&rows().length>1?row:null;
+  },(row,x,y)=>{
+    if(drag||!allowed())return false;
+    const rs=rows(),from=rs.indexOf(row);if(from<0||rs.length<2)return false;
+    const rects=rs.map(r=>r.getBoundingClientRect()),h=rects.map(r=>r.height),top=rects.map(r=>r.top);
+    const gap=from+1<rs.length?top[from+1]-top[from]-h[from]:top[from]-top[from-1]-h[from-1];
+    drag={row,rows:rs,from,to:from,top,h,step:h[from]+gap,sc:scroller(list),y0:y,y};
+    drag.s0=scrollTop(drag);list.classList.add('list-sorting');row.classList.add('list-dragging');
+  },(x,y)=>{
+    if(!drag)return;
+    drag.y=y;
+    if(drag.sc){const r=drag.sc.getBoundingClientRect();if(y<r.top+30)drag.sc.scrollTop-=12;else if(y>r.bottom-30)drag.sc.scrollTop+=12}
+    update();
+  },(apply,p)=>{
+    if(!drag)return;
+    const d=drag;drag=null;
+    const rs=rows(),same=rs.length===d.rows.length&&rs.every((r,i)=>r===d.rows[i]);
+    if(apply&&p.moved&&same&&allowed()&&d.to!==d.from){
+      d.rows.forEach(r=>r.style.transition='none');clear(d);void list.offsetHeight;d.rows.forEach(r=>r.style.transition='');
+      onMove(d.from,d.to,d.rows);
+    }else clear(d);
+  });
+  list.addEventListener('keydown',e=>{
+    if(e.isComposing||!allowed()||!['ArrowUp','ArrowDown'].includes(e.key))return;
+    const rs=rows(),from=rs.indexOf(e.target.closest(selector)),to=from+(e.key==='ArrowUp'?-1:1);
+    if(from<0||to<0||to>=rs.length)return;
+    e.preventDefault();e.stopPropagation();if(onMove(from,to,rs)!==false)rows()[to]?.focus({preventScroll:true});
+  });
+}
+installListReorder(memoImageArea,'.memo-image',()=>!!cur()&&!ownerLocked()&&!protectionBusy&&!BackupV1.runLocked.busy,(from,to,rows)=>{
+  const m=cur(),old=memoImages(m);if(rows.length!==old.length||rows.some((r,i)=>r.dataset.id!==old[i].id))return false;
+  const next=old.slice();next.splice(to,0,next.splice(from,1)[0]);return changeMemoImages(m,next);
+});
+
 /* 設定 */
 const settingsMenu=createWritingSettingsMenu({
   version:()=>VERSION,
@@ -3846,6 +4174,7 @@ const settingsMenu=createWritingSettingsMenu({
   category:()=>openCatEditor(false,()=>{closeSheet();settingsMenu.back('category')}),
   backup:()=>{toast('バックアップを準備中…');exportBackup(el('p'))},
   restore:()=>{$('fileIn').value='';$('fileIn').click()},
+  imageExport:()=>exportMemoImages(),imageImport:()=>$('memoImageTransferIn').click(),
   trash:()=>openDeleted(),rescue:rescueLocal,rescueLabel:'編集中のメモを緊急退避',sync:()=>openSettings(),help:()=>openHelp()
 });
 $('bSet').setAttribute('aria-haspopup','menu');$('bSet').setAttribute('aria-expanded','false');
@@ -3862,7 +4191,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集。メモをドラッグして移動。タッチでは長押しし、動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集。メモをドラッグして移動。タッチでは長押しし、動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>＋からアウトラインを追加。項目をドラッグして並び替え・階層を変更。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>＋から画像を追加。ドラッグ（タッチは長押し）で並べ替え、押すと拡大・削除できる。画像ファイルは端末のみ</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
@@ -3893,8 +4222,61 @@ function backupCats(a){return BAK.unique(a||[],'カテゴリ').map(function(c){r
 function backupCompare(x){return BAK.strip(x,['id','updated','created','app','v']);}
 function backupSuffix(x){x.title=(x.title||'')+'（バックアップ）';}
 function backupCurrent(){return Array.from(S.memos.values()).map(function(m){var x=serialize(m);x.id=m.id;return x;});}
+
+function memoImageIds(records){return ImageTransferV1.uniqueIds(records.flatMap(x=>memoImages(x).map(r=>r.id)))}
+function remapMemoImages(m,map){if(Array.isArray(m.images))m.images=checkedMemoImages(m.images).map(r=>({id:map.get(r.id)||r.id,name:r.name}));return m}
+function imageRecords(data,history,strict,warnings){
+  const records=[...(data.memos||[]),...(data.trash||[]).map(t=>t.body)];
+  for(const h of history||[])try{records.push(BAK.parse(h.body))}catch(e){if(strict)throw e;warnings.push('履歴の画像参照を一部取得できませんでした。')}
+  if(strict)for(const r of records){if(!BAK.obj(r))BAK.fail('メモのデータが不正です。');checkedMemoImages(r.images)}
+  return records;
+}
+async function referencedMemoImages(){
+  const warnings=[],all=await BAK.allHistory(verOpen);
+  if(all===null)warnings.push('端末履歴を取得できませんでした。');
+  const records=imageRecords({memos:backupCurrent(),trash:S.trash.filter(trashOwned)},(all||[]).filter(visibleVersion),false,warnings);
+  return {refs:memoImageIds(records),warnings};
+}
+const MEMO_IMAGE_APP='Tebikae-Images',MEMO_IMAGE_KIND='image-transfer-v1';
+// The fixed ImageTransferV1 currently supports Kousei/Writer archive IDs.
+ // These two app-ID adapters keep the same ZIP structure, validation and common non-overwrite planner.
+async function packMemoImageTransfer(refs,warnings){
+  if(!refs.length)BAK.fail('書き出す画像の参照がありません。');
+  const assets=await BAK.collectAssets(refs,getMemoImage,warnings);
+  const pack=await BAK.pack(MEMO_IMAGE_APP,VERSION,{app:MEMO_IMAGE_APP,version:VERSION,kind:MEMO_IMAGE_KIND,docs:[],imageIds:refs},[],assets,warnings,{imageTransfer:true,images:'端末のみ'});
+  return {...pack,filename:BAK.filename('Tebikae-images').replace('-backup-','-')};
+}
+async function readMemoImageTransfer(file){
+  const input=await BAK.read(file,MEMO_IMAGE_APP,[],VERSION),d=input.data;
+  if(input.legacy||d.kind!==MEMO_IMAGE_KIND||input.history.length||!Array.isArray(d.docs)||d.docs.length||Object.keys(d).some(k=>!['app','version','kind','docs','imageIds'].includes(k)))BAK.fail('画像引き継ぎ用のZIPではありません。');
+  const ids=BAK.arr(d.imageIds,'画像ID一覧'),listed=new Set(ImageTransferV1.uniqueIds(ids));
+  if(ids.length!==listed.size)BAK.fail('画像IDが重複しています。');
+  for(const key of input.assets.keys())if(!listed.has(key))BAK.fail('画像管理情報が不正です。');
+  return {...input,listed};
+}
+async function exportMemoImages(){
+  if(ownerLocked())return;const owner=imageOwner();
+  try{
+    const pack=await BAK.runLocked(async()=>{const {refs,warnings}=await referencedMemoImages();return packMemoImageTransfer(refs,warnings)});
+    if(!sameImageOwner(owner))BAK.fail('アカウントが変わりました。');
+    if(confirm(BAK.exportNotice(pack.manifest)))await saveFile(pack.filename,pack.blob,'application/zip');
+  }catch(e){if(e.code!=='declined')toast('画像データを書き出せません：'+e.message)}
+}
+$('memoImageTransferIn').addEventListener('change',async function(){
+  const f=this.files?.[0];this.value='';if(!f||ownerLocked())return;
+  const owner=imageOwner();
+  try{await BAK.runLocked(async()=>{
+    if(!IDB.db||protectionBusy||inflight||remoteWorking)BAK.fail('同期・保存中です。少し待ってください。');
+    const input=await readMemoImageTransfer(f),before=stateStr(),{refs,warnings}=await referencedMemoImages(),p=await ImageTransferV1.plan(input,refs,getMemoImage);
+    if(!confirm(ImageTransferV1.preview(p,input.warnings.concat(warnings))))return;
+    await persistTail;if(stateStr()!==before||!sameImageOwner(owner))BAK.fail('準備中にデータまたはアカウントが変わりました。');
+    if(p.add.size)await persistSnapshot(before,p.add);
+    renderMemoImages(cur(),true);toast(ImageTransferV1.result(p));
+  })}catch(e){toast('画像データを読み込めません：'+e.message)}
+});
+
 async function exportBackup(msg){
-  if(ownerLocked())return;msg.textContent='バックアップを準備中…';
+  if(ownerLocked())return;const owner=imageOwner();msg.textContent='バックアップを準備中…';
   try{
     if(protectionBusy||remoteWorking||inflight)BAK.fail('データを保護中です。少し待ってください。');
     const pack=await BAK.runLocked(async function(){
@@ -3903,8 +4285,10 @@ async function exportBackup(msg){
       if(hs===null)warnings.push('端末履歴を取得できませんでした。');
       if(all&&all.some(x=>visibleVersion(x)&&!x.owner))warnings.push('所有者情報のない旧履歴を含みます。端末内で管理してください。');
       const data={app:'Tebikae',version:VERSION,kind:'all',categories:snapshot.cats,memos:snapshot.memos,trash:snapshot.trash.filter(trashOwned).map(function(t){var y=BAK.clone(t);delete y.owner;delete y.base;return y}),historySchema:2};
-      return BAK.pack('Tebikae',VERSION,data,hs||[],{},warnings,{documents:true,categories:true,history:'端末のみ',deleted:'この端末のゴミ箱・旧履歴',fixed:'名前付き固定版',settings:'端末固有設定は対象外'});
+      const refs=memoImageIds(imageRecords(data,hs||[],false,warnings)),assets=await BAK.collectAssets(refs,getMemoImage,warnings);
+      return BAK.pack('Tebikae',VERSION,data,hs||[],assets,warnings,{documents:true,categories:true,images:'この端末にある画像',history:'端末のみ',deleted:'この端末のゴミ箱・旧履歴',fixed:'名前付き固定版',settings:'端末固有設定は対象外'});
     });
+    if(!sameImageOwner(owner))BAK.fail('アカウントが変わりました。');
     if(!confirm(BAK.exportNotice(pack.manifest))){msg.textContent='';return;}
     await saveFile(BAK.filename('Tebikae'),pack.blob,'application/zip');msg.textContent='';toast('バックアップを保存しました。');
   }catch(e){msg.textContent='';if(e.code!=='declined')toast('バックアップを保存できません：'+e.message);}
@@ -3924,6 +4308,9 @@ $('fileIn').addEventListener('change',async function(){
       if(protectionBusy||inflight||remoteWorking)BAK.fail('同期・保存中です。少し待ってください。');
       const before=stateStr(),owner=Store.user&&Store.user.uid,cats=backupCats(data.categories),cp=await BAK.plan('Tebikae','category',cats,S.cats,x=>BAK.strip(x,['id']),x=>{x.name+='（バックアップ）'});
       for(const m of memos){if(m.cat){if(cp.mapping.has(m.cat))m.cat=cp.mapping.get(m.cat);else if(parsed.legacy){w.push('カテゴリ参照のないメモを未分類にします。');m.cat=''}else BAK.fail('カテゴリ参照が不正です。')}}
+      const ids=memoImageIds(imageRecords({memos,trash:BAK.arr(data.trash||[],'ゴミ箱')},parsed.history,true,w));
+      const ap=await BAK.assetPlan('Tebikae',ids,parsed.assets,getMemoImage,w);
+      memos=memos.map(m=>remapMemoImages(m,ap.map));
       const existing=backupCurrent().concat([...new Set(Object.keys(M.deleted).concat(S.trash.map(t=>t.doc),S.retired))].filter(id=>!S.memos.has(id)).map(id=>({id,deleted:true})));
       const p=await BAK.plan('Tebikae','memo',memos,existing,backupCompare,backupSuffix);
       const incomingTrash=BAK.arr(data.trash||[],'ゴミ箱'),trashAdd=[],trashMapping=new Map(),trashKeys=new Set();
@@ -3931,7 +4318,7 @@ $('fileIn').addEventListener('change',async function(){
       for(const raw of incomingTrash){
         if(!BAK.obj(raw))BAK.fail('ゴミ箱のデータが不正です。');BAK.id(raw.key);BAK.id(raw.doc);if(trashKeys.has(raw.key))BAK.fail('ゴミ箱のIDが重複しています。');trashKeys.add(raw.key);
         if(!Number.isFinite(raw.deletedAt)||raw.deletedAt<=0||!BAK.obj(raw.body))BAK.fail('ゴミ箱の削除日時または本文が不正です。');
-        const body=backupMemo({...raw.body,id:raw.doc});delete body.id;
+        const body=remapMemoImages(backupMemo({...raw.body,id:raw.doc}),ap.map);delete body.id;
         if(body.cat)body.cat=cp.mapping.get(body.cat)||'';
         const key=await BAK.alias('Tebikae','trash',raw.key,BAK.canonical([raw.deletedAt,body]));
         let prior=S.trash.find(t=>t.key===raw.key&&t.deletedAt===raw.deletedAt&&BAK.canonical(t.body)===BAK.canonical(body))||S.trash.find(t=>t.key===key);
@@ -3948,8 +4335,8 @@ $('fileIn').addEventListener('change',async function(){
         if(mapping.has(raw.doc)||!targets.length)history.push(raw);
         for(const target of targets){history.push({...raw,doc:target});mapping.set(target,target)}
       }
-      const hp=await BAK.historyPlan(verOpen,history,mapping,(h,target)=>{const x=BAK.parse(h.body);x.id=target;if(x.cat)x.cat=cp.mapping.get(x.cat)||'';h.body=JSON.stringify(BAK.strip(backupMemo(x),['id']));h.owner=historyOwner();if(!h.fixed){delete h.fixed;delete h.name;}return h},w,'Tebikae');
-      if(!confirm(BAK.preview(p,w,['新規カテゴリ：'+cp.add.length+'件','ゴミ箱への追加：'+trashAdd.length+'件','追加履歴：'+hp.add.length+'件'])))return;
+      const hp=await BAK.historyPlan(verOpen,history,mapping,(h,target)=>{const x=BAK.parse(h.body);x.id=target;if(x.cat)x.cat=cp.mapping.get(x.cat)||'';h.body=JSON.stringify(BAK.strip(remapMemoImages(backupMemo(x),ap.map),['id']));h.owner=historyOwner();if(!h.fixed){delete h.fixed;delete h.name;}return h},w,'Tebikae');
+      if(!confirm(BAK.preview(p,w,['新規カテゴリ：'+cp.add.length+'件','追加画像：'+ap.add.size+'件','ゴミ箱への追加：'+trashAdd.length+'件','追加履歴：'+hp.add.length+'件'])))return;
       if(stateStr()!==before||(Store.user&&Store.user.uid)!==owner)BAK.fail('読み込み準備中にデータが変更されました。もう一度選んでください。');
       if(!IDB.db)BAK.fail('端末保存領域を開けません。');
       await persistTail;if(stateStr()!==before||(Store.user&&Store.user.uid)!==owner)BAK.fail('データが変更されました。');
@@ -3961,13 +4348,13 @@ $('fileIn').addEventListener('change',async function(){
       const undo=await BAK.stageHistory(hp);
       try{
         if(stateStr()!==before||(Store.user&&Store.user.uid)!==owner)BAK.fail('データが変更されました。');
-        await persistSnapshot(JSON.stringify(snap));
+        await persistSnapshot(JSON.stringify(snap),ap.add);
       }catch(e){await undo().catch(()=>{});throw e}
       // No old record is removed; publish in-memory additions only after commit.
       for(const c of cp.add)S.cats.push(c);
       for(const x of p.add){S.memos.set(x.id,deserialize(x.id,x));M.memos[x.id]={base:0,dirty:true,seq:1}}
       if(cp.add.length){M.cats.dirty=true;M.cats.seq=(M.cats.seq||0)+1;}
-      S.trash.push(...trashAdd);syncDirty();closeSheet();render();toast('メモ'+p.add.length+'件、ゴミ箱'+trashAdd.length+'件、履歴'+hp.add.length+'件を追加しました（重複'+p.skip.length+'件）');
+      S.trash.push(...trashAdd);syncDirty();closeSheet();render();renderMemoImages(cur(),true);toast('メモ'+p.add.length+'件、ゴミ箱'+trashAdd.length+'件、履歴'+hp.add.length+'件を追加しました（重複'+p.skip.length+'件）');
     });
   }catch(e){toast('読み込めません：'+e.message);}
 });
