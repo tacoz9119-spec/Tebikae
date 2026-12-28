@@ -54,6 +54,7 @@ window.T={
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{copyReceived=t}}});
   S.memos.set(m.id,m);S.cur=m.id;S.view='memo';render();return {ids:[parent.id,child.id,last.id],data:JSON.stringify(itemsOf(m))};
  },
+ copyGesture:()=>[outlinePress?.id||null,outlineCopy?.mode||null],
  outlineSelection:()=>({ids:outlineCopyIds(),text:outlineCopyText(),received:copyReceived,data:JSON.stringify(itemsOf(copyFixture.m))}),
  outlineCopyFinish:()=>{const {old,m}=copyFixture;endOutlineCopy();S.memos.delete(m.id);H.delete(m.id);S.cur=old.cur;S.view=old.view;if(old.clip)Object.defineProperty(navigator,'clipboard',old.clip);else delete navigator.clipboard;copyFixture=null;render()},
 
@@ -131,8 +132,12 @@ with sync_playwright() as p:
     y=a['y']+a['height']/2
     page.mouse.move(a['x']+5,y);page.mouse.down();page.mouse.move(a['x']+45,y,steps=5);page.mouse.up()
     assert not page.locator('#outlineCopyBar').is_visible()
+    # Start a new selection, not a native drag-and-drop of already selected text.
+    ev("window.getSelection().removeAllRanges()")
+    a=first.bounding_box();b=last.bounding_box();y=a['y']+a['height']/2
+    ev('''()=>{window.copyTrace=[];for(const type of ['pointerdown','pointermove','dragstart','pointercancel','pointerup'])document.addEventListener(type,e=>{if(window.copyTrace.length<50)window.copyTrace.push([type,e.target.closest?.('.item')?.dataset.id||e.target.tagName,e.buttons,T.copyGesture()])},true)}''')
     page.mouse.move(a['x']+5,y);page.mouse.down();page.mouse.move(b['x']+40,b['y']+b['height']/2,steps=12);page.mouse.up()
-    page.locator('#outlineCopyBar').wait_for(state='visible')
+    assert page.locator('#outlineCopyBar').is_visible(),{'trace':ev('window.copyTrace'),'errors':errors,'selection':ev('T.outlineSelection()')}
     selected=ev('T.outlineSelection()')
     expected='親の項目を選択\n\t子の項目を選択\n最後の項目を選択'
     assert selected['ids']==f['ids'] and selected['text']==expected and selected['data']==f['data'],selected
