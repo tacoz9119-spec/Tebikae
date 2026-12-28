@@ -44,7 +44,19 @@ function fcStart(rows){
   };
   updateOwnerLock();return ensureLocal();
 }
+let copyFixture=null,copyReceived=null;
 window.T={
+ outlineCopyFixture:()=>{
+  const old={cur:S.cur,view:S.view,clip:Object.getOwnPropertyDescriptor(navigator,'clipboard')},m=newMemo('範囲選択の検証','');
+  const parent=mkNode('親の項目を選択'),child=mkNode('子の項目を選択'),last=mkNode('最後の項目を選択'),hidden=mkNode('非表示の子'),archived=mkNode('アーカイブ');
+  parent.ch=[child];last.ch=[hidden];last.c=true;archived.a=true;m.root.ch=[parent,last,archived];
+  copyFixture={old,m};copyReceived=null;
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{copyReceived=t}}});
+  S.memos.set(m.id,m);S.cur=m.id;S.view='memo';render();return {ids:[parent.id,child.id,last.id],data:JSON.stringify(itemsOf(m))};
+ },
+ outlineSelection:()=>({ids:outlineCopyIds(),text:outlineCopyText(),received:copyReceived,data:JSON.stringify(itemsOf(copyFixture.m))}),
+ outlineCopyFinish:()=>{const {old,m}=copyFixture;endOutlineCopy();S.memos.delete(m.id);H.delete(m.id);S.cur=old.cur;S.view=old.view;if(old.clip)Object.defineProperty(navigator,'clipboard',old.clip);else delete navigator.clipboard;copyFixture=null;render()},
+
  detailFixture:(n,err)=>{const p=pendingSyncCount,e=lastError;try{pendingSyncCount=()=>n;lastError=err?Error("fixture"):null;paintStatus();return Object.fromEntries(["pending","receive"].map(k=>[k,getComputedStyle(document.getElementById("sync-"+k).parentElement).display!=="none"]))}finally{pendingSyncCount=p;lastError=e;paintStatus()}},
  ready:()=>IDB.db&&S.mode==='ready'&&Store.authKnown,
  start:fcStart,
@@ -111,6 +123,27 @@ with sync_playwright() as p:
     assert [x['top'] for x in lines['more']]==['0px','1px','1px'],lines
     assert all(x['bottom']=='0px' and all(r==['0px','0px'] for r in x['rows']) for groups in lines.values() for x in groups),lines
 
+    # Direct mouse selection across real independent outline editors.
+    f=ev('T.outlineCopyFixture()')
+    first=page.locator('#t-'+f['ids'][0]);last=page.locator('#t-'+f['ids'][2])
+    first.scroll_into_view_if_needed()
+    a=first.bounding_box();b=last.bounding_box()
+    y=a['y']+a['height']/2
+    page.mouse.move(a['x']+5,y);page.mouse.down();page.mouse.move(a['x']+45,y,steps=5);page.mouse.up()
+    assert not page.locator('#outlineCopyBar').is_visible()
+    page.mouse.move(a['x']+5,y);page.mouse.down();page.mouse.move(b['x']+40,b['y']+b['height']/2,steps=12);page.mouse.up()
+    page.locator('#outlineCopyBar').wait_for(state='visible')
+    selected=ev('T.outlineSelection()')
+    expected='親の項目を選択\n\t子の項目を選択\n最後の項目を選択'
+    assert selected['ids']==f['ids'] and selected['text']==expected and selected['data']==f['data'],selected
+    assert page.locator('#outline .row2.copy-selected').count()==3
+    page.keyboard.press('Control+c')
+    page.wait_for_function('T.outlineSelection().received!==null')
+    assert ev('T.outlineSelection()')['received']==expected
+    page.get_by_role('button',name='選択を解除').click()
+    assert not page.locator('#outlineCopyBar').is_visible() and first.get_attribute('contenteditable')=='true'
+    assert ev('T.outlineSelection()')['data']==f['data']
+    ev('T.outlineCopyFinish()')
     # Timestamp is the full confirmation, not the legacy per-record timestamp.
     stamp=ev('T.last()');assert stamp>0 and ev('T.reloadStamp()')==stamp
     # Actual toolbar and nested menu, using the production click path.
@@ -336,6 +369,19 @@ with sync_playwright() as p:
         assert ev('T.start(null)')
         assert page.locator('#qin').evaluate("e=>getComputedStyle(e).fontSize")==expected
         assert page.locator('#q').evaluate("e=>getComputedStyle(e).fontSize")==expected
+        f=ev('T.outlineCopyFixture()')
+        page.get_by_role('button',name='メモの操作').tap()
+        page.get_by_role('button',name='複数項目を選択').tap()
+        page.locator('#t-'+f['ids'][0]).tap()
+        page.locator('#t-'+f['ids'][2]).tap()
+        assert ev('T.outlineSelection()')['ids']==f['ids']
+        page.locator('#outlineCopyButton').tap()
+        page.wait_for_function('T.outlineSelection().received!==null')
+        selected=ev('T.outlineSelection()')
+        assert selected['received']=='親の項目を選択\n\t子の項目を選択\n最後の項目を選択' and selected['data']==f['data'],selected
+        page.get_by_role('button',name='選択を解除').tap()
+        assert not page.locator('#outlineCopyBar').is_visible()
+        ev('T.outlineCopyFinish()')
         c.close()
     print('PASS: phone and tablet touch input font sizes',flush=True)
     browser.close()

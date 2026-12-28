@@ -435,6 +435,19 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hidebar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
 .lnk{min-height:30px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--fg);font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
 .outline{margin:12px 0 0 -6px}
+/* Multi-item outline selection is visible only during copying. */
+.outline.copy-mode .row2.copy-selected{background:var(--sel);color:var(--selfg)}
+.outline.copy-mode .tx{cursor:default;user-select:none;-webkit-user-select:none}
+.outline.copy-mode :is(.bul,.tog){cursor:default;touch-action:pan-y}
+.outline:focus{outline:none}
+.mhead.outline-copy-mode>:not(#outlineCopyBar){display:none}
+.outline-copy-bar{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0 4px;color:var(--muted);font-size:13px}
+.outline-copy-bar .copy-status{flex:1;min-width:0}
+.outline-copy-bar button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;min-height:32px;padding:0 8px;border-radius:4px;cursor:pointer}
+.outline-copy-bar button:hover{background:var(--hov)}
+.outline-copy-bar button:disabled{opacity:.4}
+@media(pointer:coarse){.outline-copy-bar button{min-height:44px}}
+
 .memo-images{display:flex;flex-direction:column;gap:16px;margin-top:18px}
 .memo-images[hidden]{display:none}
 .memo-image{display:block;width:100%;border:0;background:transparent;padding:0;text-align:left;color:var(--fg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -1502,6 +1515,11 @@ function createWritingSettingsMenu(o){
 
     <section id="memoCol" class="pn" aria-label="開いているメモ">
       <div class="mhead" id="mhead">
+        <div class="outline-copy-bar" id="outlineCopyBar" role="toolbar" aria-label="選択した項目" hidden>
+          <span class="copy-status" id="outlineCopyStatus" role="status"></span>
+          <button type="button" id="outlineCopyButton" disabled>コピー</button>
+          <button type="button" id="outlineCopyClose" aria-label="選択を解除">×</button>
+        </div>
         <button type="button" class="back" id="bBack"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg><span id="backLabel">一覧</span></button>
         <button type="button" class="chip" id="chip"><span id="chipName"></span><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8 10 12.5 14.5 8"/></svg></button>
         <span class="mdate" id="mdate"></span>
@@ -1534,7 +1552,7 @@ function createWritingSettingsMenu(o){
           <div class="lwrap lwb"><textarea id="mb" class="mb" rows="1" placeholder="本文" aria-label="本文"></textarea><div class="lview mbv" hidden></div></div>
 
           <div class="hidebar" id="hidebar" hidden><span id="hidecnt"></span><button type="button" class="lnk" id="bHideShow">表示する</button></div>
-          <div class="outline" id="outline"></div>
+          <div class="outline" id="outline" tabindex="-1"></div>
           <div class="dropline" id="dropline" hidden></div>
           <button type="button" class="architems" id="bArchItems" hidden><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8M8.5 11h3"/></svg><span id="archItemsN"></span></button>
           <div id="memoImages" class="memo-images" hidden aria-label="画像"></div>
@@ -1570,7 +1588,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.18';
+var VERSION='1.63.19';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2838,7 +2856,7 @@ function updateOwnerLock(){
   $('ownerMessage').textContent=checking?'読み込み中…':'この端末のメモはアカウントに関連付けられています。元のアカウントでログインしてください。';
   $('ownerLogin').hidden=checking||!locked;
   $('bSearch').hidden=locked;$('q').disabled=locked;
-  if(locked){S.cur=null;S.view='list';closeSheet();renderMemoImages(null,true);closeContentMenu();}
+  if(locked){endOutlineCopy();S.cur=null;S.view='list';closeSheet();renderMemoImages(null,true);closeContentMenu();}
   else if(S.mode==='ready')render();
 }
 
@@ -2949,6 +2967,7 @@ function fmtDate(t){
   return (d.getFullYear()!==now.getFullYear() ? d.getFullYear()+'年' : '')+(d.getMonth()+1)+'月'+d.getDate()+'日 '+hm;
 }
 function renderMemo(){
+  endOutlineCopy();
   var m=cur(), has=!!m;
   mscroll.hidden=!has; $('mempty').hidden=has || NARROW.matches; $('mhead').style.visibility=has?'':'hidden';
   if(!has){ $('wtools').hidden=true; ftools.hidden=true; outline.textContent=''; renderMemoImages(null);closeContentMenu();return; }
@@ -3183,6 +3202,146 @@ function itemKey(e, tx, id){
     if(i<v.length-1){ e.preventDefault(); focusItem(v[i+1], Math.min(getCaret(tx), idx.get(v[i+1]).node.t.length)); }
   }
 }
+
+/* Copy-only range selection. Individual editors, tree data and drag handles stay separate. */
+var outlineCopy=null,outlinePress=null,outlineSkipClick=false;
+function outlineRow(target){
+  const row=target?.closest?.('.row2');return row&&outline.contains(row)?row:null;
+}
+function outlineRowId(row){return row?.closest('.item')?.dataset.id||null}
+function outlineCopyValid(){return !!outlineCopy&&!!cur()&&cur().id===outlineCopy.memo&&!ownerLocked()}
+function outlineCopyIds(){
+  if(!outlineCopyValid()||outlineCopy.anchor===null)return [];
+  const ids=visible(),a=ids.indexOf(outlineCopy.anchor),b=ids.indexOf(outlineCopy.end);
+  return a<0||b<0?[]:ids.slice(Math.min(a,b),Math.max(a,b)+1);
+}
+function paintOutlineCopy(){
+  const ids=outlineCopyIds(),selected=new Set(ids);
+  for(const row of outline.querySelectorAll('.row2'))row.classList.toggle('copy-selected',selected.has(outlineRowId(row)));
+  $('outlineCopyStatus').textContent=ids.length?ids.length+'項目を選択中':'最初と最後の項目を選択';
+  $('outlineCopyButton').disabled=!ids.length;
+}
+function endOutlineCopy(){
+  outlinePress=null;
+  if(!outlineCopy)return;
+  const old=outlineCopy;outlineCopy=null;
+  for(const [tx,value] of old.editors){if(tx.isConnected&&!tx.classList.contains('lk'))tx.setAttribute('contenteditable',value)}
+  for(const row of outline.querySelectorAll('.copy-selected'))row.classList.remove('copy-selected');
+  outline.classList.remove('copy-mode');$('mhead').classList.remove('outline-copy-mode');$('outlineCopyBar').hidden=true;
+}
+function beginOutlineCopy(mode,anchor=null,end=anchor){
+  if(!cur()||ownerLocked()||visible().length<2)return false;
+  const editors=new Map();
+  // Blur once, before making the text read-only; no text, history or tree writes.
+  if(outline.contains(document.activeElement))document.activeElement.blur();
+  for(const tx of outline.querySelectorAll('.tx')){editors.set(tx,tx.getAttribute('contenteditable'));tx.contentEditable='false'}
+  outlineCopy={memo:cur().id,mode,anchor,end,editors};
+  window.getSelection()?.removeAllRanges();
+  showTools(false);kbdBtn(false);
+  outline.classList.add('copy-mode');$('mhead').classList.add('outline-copy-mode');$('outlineCopyBar').hidden=false;
+  outline.focus({preventScroll:true});paintOutlineCopy();return true;
+}
+function setOutlineCopyEnd(id){
+  if(!outlineCopyValid()||!isVisible(id))return;
+  if(outlineCopy.anchor===null)outlineCopy.anchor=id;
+  outlineCopy.end=id;paintOutlineCopy();
+}
+function outlineCopyText(){
+  const ids=outlineCopyIds();if(!ids.length)return '';
+  const depth=id=>{let n=0,p=idx.get(id)?.parent;while(p?.id){n++;p=idx.get(p.id)?.parent}return n};
+  const depths=ids.map(depth),min=depths.reduce((a,b)=>Math.min(a,b),Infinity);
+  return ids.map((id,i)=>'\t'.repeat(depths[i]-min)+(idx.get(id)?.node.t||'')).join('\n');
+}
+function copyOutlineRange(){
+  const ids=outlineCopyIds();if(!ids.length)return;
+  const text=outlineCopyText(),m=cur();
+  const fail=()=>{
+    if(ownerLocked()||cur()!==m)return;
+    endOutlineCopy();let ta;
+    openSheet(s=>{s.append(el('h2',null,'選択した項目をコピー'));ta=document.createElement('textarea');ta.className='copybox';ta.readOnly=true;ta.value=text;ta.setAttribute('aria-label','コピーする文字');s.append(ta);closeRow(s)});
+    ta.focus();ta.select();
+  };
+  try{navigator.clipboard.writeText(text).then(()=>{if(!ownerLocked()&&cur()===m)toast('コピーしました')},fail)}catch(e){fail()}
+}
+$('outlineCopyButton').addEventListener('click',copyOutlineRange);
+$('outlineCopyClose').addEventListener('click',()=>{endOutlineCopy();if(!ownerLocked())outline.focus({preventScroll:true})});
+/* A desktop drag starts as normal native text selection. Only a genuine
+   cross-item drag becomes a range of whole, visible outline items. */
+outline.addEventListener('pointerdown',e=>{
+  outlineSkipClick=false;
+  if(outlineCopyValid()){
+    if(outlineCopy.mode==='tap'||e.shiftKey){
+      if(outlineRow(e.target)){e.preventDefault();e.stopImmediatePropagation()}
+      return;
+    }
+    endOutlineCopy();
+  }
+  if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('a')||!e.target.closest('.tx')||ownerLocked())return;
+  const id=outlineRowId(outlineRow(e.target));
+  if(id)outlinePress={memo:cur()?.id,id,pid:e.pointerId,x:e.clientX,y:e.clientY,dragging:false};
+},true);
+document.addEventListener('pointermove',e=>{
+  const p=outlinePress;if(!p||e.pointerId!==p.pid)return;
+  if(!(e.buttons&1)||!cur()||p.memo!==cur().id||ownerLocked()){outlinePress=null;return}
+  const hit=outlineRow(document.elementFromPoint(e.clientX,e.clientY));
+  const id=outlineRowId(hit);
+  if(!p.dragging){
+    if(!id||id===p.id||Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y)<6)return;
+    if(!beginOutlineCopy('drag',p.id,id)){outlinePress=null;return}
+    p.dragging=true;outlinePress=p;
+    try{outline.setPointerCapture(e.pointerId)}catch(x){}
+  }
+  e.preventDefault();window.getSelection()?.removeAllRanges();
+  if(id)setOutlineCopyEnd(id);
+}, {capture:true,passive:false});
+document.addEventListener('pointerup',e=>{
+  const p=outlinePress;if(!p||e.pointerId!==p.pid)return;
+  outlinePress=null;
+  if(p.dragging){outlineSkipClick=true;e.preventDefault();window.getSelection()?.removeAllRanges();try{outline.releasePointerCapture(e.pointerId)}catch(x){}}
+},true);
+document.addEventListener('pointercancel',e=>{
+  if(outlinePress?.pid!==e.pointerId)return;
+  if(outlinePress.dragging)endOutlineCopy();outlinePress=null;
+},true);
+outline.addEventListener('click',e=>{
+  if(outlineSkipClick){outlineSkipClick=false;e.preventDefault();e.stopImmediatePropagation();return}
+  if(!outlineCopyValid())return;
+  const id=outlineRowId(outlineRow(e.target));
+  if(id){e.preventDefault();e.stopImmediatePropagation();setOutlineCopyEnd(id)}
+},true);
+document.addEventListener('pointerdown',e=>{
+  if(outlineCopy&&!outline.contains(e.target)&&!$('outlineCopyBar').contains(e.target))endOutlineCopy();
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  const mod=e.metaKey||e.ctrlKey;
+  if(!outlineCopyValid()){
+    const tx=e.target.closest?.('.tx');
+    if(!tx||!outline.contains(tx)||!e.shiftKey||mod||e.altKey)return;
+    const id=outlineRowId(outlineRow(tx)),ids=visible(),i=ids.indexOf(id);
+    const next=e.key==='ArrowDown'&&onLastLine(tx)?ids[i+1]:e.key==='ArrowUp'&&onFirstLine(tx)?ids[i-1]:null;
+    if(next&&beginOutlineCopy('drag',id,next)){e.preventDefault();e.stopImmediatePropagation()}
+    return;
+  }
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();endOutlineCopy();return}
+  if(mod&&e.key.toLowerCase()==='c'){e.preventDefault();e.stopImmediatePropagation();copyOutlineRange();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    const ids=visible(),at=ids.indexOf(outlineCopy.end),next=ids[Math.max(0,Math.min(ids.length-1,at+(e.key==='ArrowDown'?1:-1)))];
+    e.preventDefault();e.stopImmediatePropagation();if(!e.shiftKey)outlineCopy.anchor=next;
+    if(next){setOutlineCopyEnd(next);$('t-'+next)?.scrollIntoView({block:'nearest'})}return;
+  }
+  // Selection is copy-only: never route a delete, format or paste to a row.
+  if(e.key==='Tab'){endOutlineCopy();return}
+  if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('#outlineCopyBar'))return;
+  if(e.key.length===1||['Enter','Backspace','Delete'].includes(e.key)){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+document.addEventListener('copy',e=>{
+  if(!outlineCopyValid()||!outlineCopyIds().length||!e.clipboardData)return;
+  e.preventDefault();e.clipboardData.setData('text/plain',outlineCopyText());toast('コピーしました');
+});
+document.addEventListener('cut',e=>{if(outlineCopyValid())e.preventDefault()},true);
+document.addEventListener('paste',e=>{if(outlineCopyValid()){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener('blur',()=>{if(outlinePress){outlinePress=null}});
 
 /* ---------- メモの欄のイベント ---------- */
 outline.addEventListener('input', function(e){
@@ -3908,6 +4067,7 @@ $('bMenu').addEventListener('click', function(){
     var msg=el('p','msg cm-note'); msg.setAttribute('aria-live','polite');
     s.append(lst(li('カテゴリを移す', catName(memoCat(m)), true, function(){ openMovePicker(m.id); })));
     if(hasItems) s.append(lst(
+      visible().length>1?li('複数項目を選択',null,false,function(){closeSheet();beginOutlineCopy('tap')}):null,
       li('すべて開く', null, false, function(){ closeSheet(); setAll(false); }),
       li('すべて閉じる', null, false, function(){ closeSheet(); setAll(true); }),
       li(m.hideDone?'打ち消し線の項目を表示する':'打ち消し線の項目を隠す', null, false, function(){ closeSheet(); m.hideDone=!m.hideDone; commit(); })));
