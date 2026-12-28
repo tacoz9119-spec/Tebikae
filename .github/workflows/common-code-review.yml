@@ -6,6 +6,11 @@ on:
       - index.html
       - backup-v1.js
       - backup-v1.test.cjs
+      - image-transfer-v1.js
+      - image-transfer-v1.test.cjs
+      - writer-image-v1.js
+      - writer-image-v1.test.cjs
+      - tebikae-image-v1.test.cjs
       - common-code.json
       - writing-ui-lock.json
       - common-code-check.cjs
@@ -16,6 +21,11 @@ on:
       - index.html
       - backup-v1.js
       - backup-v1.test.cjs
+      - image-transfer-v1.js
+      - image-transfer-v1.test.cjs
+      - writer-image-v1.js
+      - writer-image-v1.test.cjs
+      - tebikae-image-v1.test.cjs
       - common-code.json
       - writing-ui-lock.json
       - common-code-check.cjs
@@ -32,6 +42,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify pinned source and embedded copy
-        run: node common-code-check.cjs . BackupV1
-      - name: Test the actual app backup codec
-        run: node --test backup-v1.test.cjs
+        run: node common-code-check.cjs . BackupV1 ImageTransferV1
+      - name: Test the actual app backup and image handling
+        run: node --test backup-v1.test.cjs image-transfer-v1.test.cjs writer-image-v1.test.cjs tebikae-image-v1.test.cjs
