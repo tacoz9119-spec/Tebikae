@@ -133,14 +133,14 @@ test('a queued snapshot of a memo already in trash must be checked against serve
 test('account-bound data stays locked while login state is unknown, without a premature login prompt',()=>{
  const nodes={main:{style:{},inert:false},ownerLock:{hidden:true},ownerMessage:{textContent:''},ownerLogin:{hidden:true},bSearch:{hidden:false},q:{disabled:false}};
  const M={uid:'fixture'},Store={authKnown:false,user:null},S={cur:'memo',view:'detail',mode:'ready'};
- let rendered=0;
- const ctx=vm.createContext({M,Store,S,$:id=>nodes[id],closeSheet(){},renderMemoImages(){},closeContentMenu(){},render(){rendered++}});
+ let rendered=0,copyCancelled=0;
+ const ctx=vm.createContext({M,Store,S,$:id=>nodes[id],endOutlineCopy(){copyCancelled++},closeSheet(){},renderMemoImages(){},closeContentMenu(){},render(){rendered++}});
  vm.runInContext(slice('function ownerLocked(){','function resetPass(){'),ctx);
  const update=()=>ctx.updateOwnerLock();
  const protectedView=()=>{
   assert.equal(nodes.main.style.display,'none');assert.equal(nodes.main.inert,true);
   assert.equal(nodes.ownerLock.hidden,false);assert.equal(nodes.bSearch.hidden,true);assert.equal(nodes.q.disabled,true);
-  assert.equal(S.cur,null);assert.equal(S.view,'list');
+  assert.equal(S.cur,null);assert.equal(S.view,'list');assert.ok(copyCancelled>0);
  };
  update();protectedView();assert.equal(nodes.ownerMessage.textContent,'読み込み中…');assert.equal(nodes.ownerLogin.hidden,true);assert.equal(rendered,0);
  Store.authKnown=true;Store.user={uid:'fixture'};update();
