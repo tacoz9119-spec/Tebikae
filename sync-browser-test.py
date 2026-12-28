@@ -200,7 +200,7 @@ with sync_playwright() as p:
     assert ev('T.detailFixture(0,true)')=={'pending':False,'receive':True}
     assert ev('T.detailFixture(0,false)')=={'pending':False,'receive':False}
     scope_text=page.locator('.sync').inner_text()
-    assert '同期対象：メモ・カテゴリ' in scope_text and '端末のみ：履歴・ゴミ箱' in scope_text
+    assert '同期対象：メモ・カテゴリ・画像の参照情報' in scope_text and '端末のみ：画像ファイル・履歴・ゴミ箱' in scope_text
     n=ev('T.listenCount()');posts=sum(x['method']=='PATCH' for x in ev('T.calls()'))
     page.locator('#sync-now').click();page.wait_for_function(f'T.listenCount()>{n}')
     assert ev('T.status()')=='最新の版を確認中…' and ev('T.last()')==stamp
