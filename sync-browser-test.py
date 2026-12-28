@@ -326,6 +326,9 @@ with sync_playwright() as p:
     lock=ev('T.lock()');assert lock['locked'] and lock['main']=='none' and lock['notice'],lock
     logged_out=ev('T.ownerView()')
     assert logged_out['inert'] and logged_out['login'] and '元のアカウントでログインしてください' in logged_out['message'],logged_out
+    gate=page.locator('#ownerLock')
+    assert gate.is_visible()
+    assert gate.locator('#ownerLogin').evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
     mismatch=ev('T.ownerMismatch()')
     assert mismatch==logged_out,mismatch
     assert ev('T.last()')==0;ev('T.manual()');assert ev('T.last()')==0

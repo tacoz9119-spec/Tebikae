@@ -1477,6 +1477,44 @@ function createWritingSettingsMenu(o){
 :root .sheet .clist .crow+.crow,:root .sheet .alist .arow+.arow,
 :root .sheet .clist:has(.crow) .newcat.addrow,
 :root .sheet.wu-history-menu .vlist>.vrow:not(:first-child){border-top:1px solid var(--wu-hair)}
+/* Common confirmations and exceptional owner-protection screens. Presentation only. */
+:root :is(.ov,.overlay,.scrim,#scrim):has(>.wu-delete-confirm){padding-inline:16px}
+:root :is(#delPanel .panel,.modal,.dlg).wu-delete-confirm{
+  box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-width:100%;padding:20px;
+  gap:12px;border:0;border-radius:var(--wu-radius);background:var(--wu-surface);color:var(--wu-text);
+  font:400 14px/1.5 var(--wu-font);box-shadow:0 18px 48px rgba(0,0,0,.16)
+}
+:root .wu-delete-confirm :is(.phead,.top){display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:0;border:0}
+:root .wu-delete-confirm h2{font:700 18px/1.4 var(--wu-font);margin:0;padding:0;border:0}
+:root .wu-delete-confirm :is(.phead,.top) button{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--wu-icon-hit);
+  width:var(--wu-icon-hit);height:var(--wu-icon-hit);min-width:var(--wu-icon-hit);min-height:var(--wu-icon-hit);
+  margin:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--wu-muted)
+}
+:root .wu-delete-confirm :is(.phead,.top) button svg{width:16px;height:16px}
+:root .wu-delete-confirm .pgroup{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
+:root :is(#delPanel .panel,.modal,.dlg).wu-delete-confirm .delq,:root .wu-delete-confirm>p{margin:0;padding:0;border:0;font:400 14px/1.6 var(--wu-font);overflow-wrap:anywhere}
+:root .wu-delete-confirm :is(.cbtns,.dact,.modal-actions){display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:0;padding:0;border:0}
+:root .wu-delete-confirm :is(.cbtns,.dact,.modal-actions) button,:root .wu-owner-gate button:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;min-height:var(--wu-row);height:auto;
+  padding:4px 8px;border:0;border-radius:4px;background:transparent;color:var(--wu-text);
+  font:400 14px/1.4 var(--wu-font);box-shadow:none;white-space:normal;text-align:start
+}
+:root .wu-delete-confirm :is(.cbtns,.dact,.modal-actions) button:is(.go,.pri,.danger){color:var(--wu-danger)!important;font-weight:400}
+:root :is(.wu-delete-confirm,.wu-owner-gate) button:hover:not(:disabled){background:var(--wu-hover)!important}
+:root :is(.wu-delete-confirm,.wu-owner-gate) button:focus:not(:focus-visible){outline:none}
+:root :is(.wu-delete-confirm,.wu-owner-gate) button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+:root .wu-owner-gate{
+  box-sizing:border-box;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));
+  background:var(--wu-surface);color:var(--wu-text);font:400 14px/1.6 var(--wu-font);overflow:auto
+}
+:root .wu-owner-gate p{max-width:68ch;margin:0 0 12px;overflow-wrap:anywhere}
+:root .wu-owner-gate button:not([hidden]){max-width:100%;margin:0 8px 4px 0}
+:root .wu-owner-gate button#syncOwnerFreshGo{color:var(--wu-danger)}
+:root .wu-owner-gate #syncOwnerFreshConfirm:not([hidden]){margin:12px 0 0;padding:0;border:0}
+:root .wu-owner-gate #syncOwnerFreshStatus:empty{display:none}
+/* Never override visibility controlled by the protection flow. */
+:root .wu-owner-gate[hidden],:root .wu-owner-gate [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -1494,7 +1532,7 @@ function createWritingSettingsMenu(o){
     <span id="syncMark" role="status" data-st="busy" aria-label="接続中…" title="接続中…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/><path class="m m-done" d="M9.5 14.2l1.8 1.8 3.4-3.6"/><path class="m m-busy" d="M9.3 14.6h.01M12 14.6h.01M14.7 14.6h.01" stroke-width="2.4"/><path class="m m-off" d="M3.5 3.5l17 17"/><path class="m m-err" d="M12 11.3v2.6M12 16.4h.01" stroke-width="2.2"/></svg></span>
   </header>
 
-  <div id="ownerLock" hidden style="padding:24px"><p id="ownerMessage" role="status">読み込み中…</p><button type="button" id="ownerLogin" hidden>ログイン・設定</button></div>
+  <div id="ownerLock" class="wu-owner-gate" hidden><p id="ownerMessage" role="status">読み込み中…</p><button type="button" id="ownerLogin" hidden>ログイン・設定</button></div>
   <div id="main">
     <aside id="side" class="pn" aria-label="カテゴリ"></aside>
 
@@ -1588,7 +1626,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.19';
+var VERSION='1.63.20';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -4281,7 +4319,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集。メモをドラッグして移動。タッチでは長押しし、動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>＋からアウトラインを追加。項目をドラッグして並び替え・階層を変更。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>＋から画像を追加。ドラッグ（タッチは長押し）で並べ替え、押すと拡大・削除できる。画像ファイルは端末のみ</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からJSON形式で保存・読み込み</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」からメモを追加。タイトル・本文を編集。メモをドラッグして移動。タッチでは長押しし、動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>＋からアウトラインを追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>＋から画像を追加。ドラッグ（タッチは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押して再登録。画像ファイルは同期・バックアップ対象外</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からJSON形式で保存・読み込み</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
