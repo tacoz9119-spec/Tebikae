@@ -325,11 +325,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rsub{display:block;font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rtw{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 0}
 .ex{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.mgrip{flex:none;align-self:stretch;width:26px;display:flex;align-items:center;justify-content:center;margin-right:-8px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--muted);cursor:grab;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.mgrip:hover{color:var(--fg)}
 .row.dragging{z-index:3;background:var(--surface);border-radius:5px;box-shadow:0 8px 22px var(--shadow)}
 .row.dragging::before,.row.dragging+.row::before{display:none}
-.row.dragging .mgrip{cursor:grabbing;color:var(--caret)}
+.row[data-reorder] .rmain{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.row.dragging .rmain{cursor:grabbing}
 .row.shift{transition:transform .16s ease}
 .rbtn{flex:none;margin-right:6px;min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:12.5px}
 .rbtn:hover{border-color:var(--fg)}
@@ -536,7 +535,6 @@ body.nosel{-webkit-user-select:none;user-select:none}
   .rows .row:last-child{border-bottom-left-radius:13px;border-bottom-right-radius:13px}
   .rows .row+.row::before{left:16px;right:0}
   .rmain{padding:0 14px 0 16px}
-  .mgrip{width:30px;margin-left:4px;margin-right:-12px}
   .app[data-view="list"] #memoCol{display:none}
   .app[data-view="memo"] #listCol,.app[data-view="memo"] #top{display:none}
   #memoCol{overflow:visible}
@@ -939,7 +937,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .row+.row::before{left:0;right:0;background:var(--hair)}
 .row.on{background:var(--sel);border-radius:4px}
 .row.on .rmain,.row.on .rt{color:var(--selfg)}
-.row.on .ex,.row.on .rbtn,.row.on .mgrip,.row.on .rsub{color:var(--selmut)}
+.row.on .ex,.row.on .rbtn,.row.on .rsub{color:var(--selmut)}
 .row.on .rt{font-weight:500}
 /* 新規メモは一覧の行から分離。文字と入力時の寸法・iPhoneの拡大防止指定は維持する。 */
 :root{--memo-create-placeholder:#636C6D}
@@ -1467,7 +1465,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.13';
+var VERSION='1.63.14';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2811,8 +2809,8 @@ function memoRow(m, act, sub, hitId, canMove){
   var sd=el('span','swd'); sd.innerHTML=ICON.trash; sd.append(document.createTextNode('削除'));
   bg.append(sa, sd); row.append(bg);
   var r=el('div','rin'); row.append(r);
-  if(canMove){ var g=el('button','mgrip'); g.type='button'; g.dataset.grip=m.id; g.innerHTML=ICON.grip; g.title='ドラッグして並べ替え'; g.setAttribute('aria-label','「'+short(m.title||m.body||'無題のメモ')+'」を動かす（ドラッグ、または上下の矢印キー）'); r.append(g); }
   var b=el('button','rmain'); b.type='button'; b.dataset.open=m.id; if(hitId) b.dataset.item=hitId;
+  if(canMove){ row.dataset.reorder='1'; b.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown'); b.title='長押しして並べ替え'; }
   if(m.id===S.cur) b.setAttribute('aria-current','true');
   var title=m.title.trim(), body1=m.body.trim().split('\n')[0];
   var t=el('span','rt'+(title?'':' none'), title || body1 || '無題のメモ');
@@ -3308,7 +3306,7 @@ $('qform').addEventListener('submit', function(e){
   inp.focus();
 });
 
-/* メモの並べ替え：左のつまみをドラッグ（キーボードでは上下の矢印キー） */
+/* メモの並べ替え：行を長押し（キーボードでは上下の矢印キー） */
 function viewList(){ return sortedMemos().filter(function(m){ return inCat(m, S.sel); }); }
 /* つまみで掴んだメモが一覧の列の左へ出たら、行は元の場所に薄く残し、メモの名前の札をマウス（指）について動かす。
    左の列のカテゴリの上にあるときは、そのカテゴリに印を付ける（今のカテゴリには付けない） */
@@ -3357,31 +3355,114 @@ function reorderMemo(id, tid, pos){
   seq.forEach(function(m, k){ if(m.order!==slots[k]){ m.order=slots[k]; markDirty(m.id); } });
 }
 rowsEl.addEventListener('keydown', function(e){
-  var g=e.target.closest && e.target.closest('.mgrip'); if(!g) return;
+  var g=e.target.closest && e.target.closest('.row[data-reorder] .rmain'); if(!g) return;
   if(e.key!=='ArrowUp' && e.key!=='ArrowDown') return; e.preventDefault();
-  var list=viewList(), i=list.findIndex(function(m){ return m.id===g.dataset.grip; }), j=i+(e.key==='ArrowUp'?-1:1);
+  var list=viewList(), i=list.findIndex(function(m){ return m.id===g.dataset.open; }), j=i+(e.key==='ArrowUp'?-1:1);
   if(i<0 || j<0 || j>=list.length) return;
   reorderMemo(list[i].id, list[j].id, j<i ? 'before' : 'after'); renderList();
-  var ng=rowsEl.querySelector('.mgrip[data-grip="'+list[i].id+'"]'); if(ng) ng.focus();
+  var ng=rowsEl.querySelector('.row[data-reorder] .rmain[data-open="'+list[i].id+'"]'); if(ng) ng.focus();
 });
-rowsEl.addEventListener('pointerdown', function(e){
-  var g=e.target.closest('.mgrip'); if(!g || mdrag || (e.button && e.button!==0)) return;
-  e.preventDefault();
-  var r=g.closest('.row');
-  mdrag={ id:g.dataset.grip, r:r, pid:e.pointerId, y0:e.clientY, y:e.clientY, x0:e.clientX, x:e.clientX, sc0:rowsEl.scrollTop, target:null, pos:null, raf:0, cat:WIDE.matches && S.sel!=='archive' && !S.q, away:false, drop:null, si:null, ghost:null };
+/* Hold to reorder: normal tap/scroll until a stationary 500 ms hold.
+   Touch Events let the first move after the hold cancel native scrolling
+   without disabling scrolling (touch-action:none) on the whole list. */
+function installHoldDrag(root, pick, lift, move, drop){
+  let pending=null, suppressed=null;
+  const HOLD=500, SLOP=8;
+  function attached(p){return p.item.isConnected&&root.contains(p.item)}
+  function finish(apply){
+    const p=pending;if(!p)return;
+    pending=null;clearTimeout(p.timer);
+    if(p.active){suppressed=p.item;drop(apply&&attached(p),p);}
+  }
+  function begin(item,id,x,y,touch){
+    if(pending||!item)return;
+    suppressed=null;
+    const p=pending={item,id,x,y,touch,active:false,moved:false,timer:0};
+    p.timer=setTimeout(()=>{
+      if(pending!==p||!attached(p)){if(pending===p)finish(false);return}
+      p.active=lift(item,x,y)!==false;
+      if(!p.active)finish(false);
+    },HOLD);
+  }
+  function motion(x,y,e){
+    const p=pending;if(!p)return;
+    if(!attached(p)){finish(false);return}
+    if(!p.active){if(Math.hypot(x-p.x,y-p.y)>SLOP)finish(false);return}
+    if(Math.hypot(x-p.x,y-p.y)>SLOP)p.moved=true;
+    if(e.cancelable)e.preventDefault();
+    else if(p.touch){finish(false);return}
+    move(x,y);
+  }
+  function release(e,apply){
+    if(pending?.active&&e.cancelable)e.preventDefault();
+    finish(apply);
+  }
+  root.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch')return;
+    if(e.button!==0||e.isPrimary===false){finish(false);return}
+    if(!pending)suppressed=null;
+    begin(pick(e.target),e.pointerId,e.clientX,e.clientY,false);
+  },true);
+  document.addEventListener('pointermove',e=>{if(pending&&!pending.touch&&e.pointerId===pending.id)motion(e.clientX,e.clientY,e)},true);
+  document.addEventListener('pointerup',e=>{if(pending&&!pending.touch&&e.pointerId===pending.id)release(e,true)},true);
+  document.addEventListener('pointercancel',e=>{if(pending&&!pending.touch&&e.pointerId===pending.id)release(e,false)},true);
+  root.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){finish(false);return}
+    if(!pending)suppressed=null;
+    const t=e.changedTouches[0];if(t)begin(pick(e.target),t.identifier,t.clientX,t.clientY,true);
+  },{capture:true,passive:true});
+  root.addEventListener('touchmove',e=>{
+    if(!pending?.touch)return;
+    if(e.touches.length!==1){finish(false);return}
+    const t=Array.from(e.changedTouches).find(t=>t.identifier===pending.id);
+    if(t)motion(t.clientX,t.clientY,e);
+  },{capture:true,passive:false});
+  root.addEventListener('touchend',e=>{
+    if(pending?.touch&&Array.from(e.changedTouches).some(t=>t.identifier===pending.id))release(e,true);
+  },{capture:true,passive:false});
+  root.addEventListener('touchcancel',e=>{if(pending?.touch)release(e,false)},{capture:true,passive:false});
+  // A scroll before the hold, secondary touch, lost window or Esc cancels.
+  document.addEventListener('scroll',()=>{if(pending&&!pending.active)finish(false)},{capture:true,passive:true});
+  document.addEventListener('touchstart',e=>{if(pending&&e.touches.length!==1)finish(false)},{capture:true,passive:true});
+  window.addEventListener('blur',()=>finish(false));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)finish(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending){e.preventDefault();e.stopPropagation();finish(false)}},true);
+  root.addEventListener('contextmenu',e=>{
+    if((pending?.touch&&pending.item.contains(e.target))||(suppressed&&suppressed.contains(e.target)&&e.pointerType==='touch')){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+  root.addEventListener('click',e=>{
+    if(!suppressed||e.detail===0)return;
+    // A fresh pointer/touch down clears this, so only the click following
+    // the completed (or canceled) drag is suppressed, not the next tap.
+    suppressed=null;e.preventDefault();e.stopImmediatePropagation();
+  },true);
+}
+installHoldDrag(rowsEl, target=>{
+  const main=target.closest('.row[data-reorder] .rmain');
+  return main?main.closest('.row'):null;
+}, (r,x,y)=>{
+  if(mdrag||(sw&&sw.on))return false; sw=null;
+  mdrag={ id:r.dataset.id, r:r, y0:y, y:y, x0:x, x:x, sc0:rowsEl.scrollTop, target:null, pos:null, raf:0, cat:WIDE.matches && S.sel!=='archive' && !S.q, away:false, drop:null, si:null, ghost:null };
   /* 動かし始めたときの各行の位置（一覧の中の高さ）を覚えておく */
   var all=Array.prototype.slice.call(rowsEl.querySelectorAll('.row[data-id]')), base=rowsEl.getBoundingClientRect().top-rowsEl.scrollTop;
   mdrag.rows=all; mdrag.from=all.indexOf(r);
   mdrag.mid=all.map(function(x){ var b=x.getBoundingClientRect(); return b.top-base+b.height/2; });
   mdrag.h=r.getBoundingClientRect().height;
   all.forEach(function(x){ if(x!==r) x.classList.add('shift'); });
-  try{ g.setPointerCapture(e.pointerId); }catch(x){}
   r.classList.add('dragging'); document.body.classList.add('nosel');
-});
-rowsEl.addEventListener('pointermove', function(e){
-  if(!mdrag || e.pointerId!==mdrag.pid) return;
-  e.preventDefault(); mdrag.y=e.clientY; mdrag.x=e.clientX; memoDragStep();
+}, (x,y)=>{
+  if(!mdrag)return;
+  mdrag.y=y; mdrag.x=x; memoDragStep();
   if(!mdrag.raf) mdrag.raf=requestAnimationFrame(memoAutoScroll);
+}, (apply,p)=>{
+  const id=mdrag&&mdrag.id, menu=apply&&p.touch&&!p.moved;
+  endMemoDrag(apply&&p.moved&&!menu);
+  if(menu&&id){
+    const row=Array.from(rowsEl.querySelectorAll('.row[data-id]')).find(r=>r.dataset.id===id);
+    if(row)row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:p.x,clientY:p.y}));
+  }
 });
 function memoAutoScroll(){
   if(!mdrag || mdrag.away) { if(mdrag) mdrag.raf=0; return; } mdrag.raf=0;
@@ -3416,8 +3497,6 @@ function endMemoDrag(apply){
   noRowClick=true; setTimeout(function(){ noRowClick=false; }, 400);
   renderList();
 }
-rowsEl.addEventListener('pointerup', function(e){ if(mdrag && e.pointerId===mdrag.pid) endMemoDrag(true); });
-rowsEl.addEventListener('pointercancel', function(e){ if(mdrag && e.pointerId===mdrag.pid) endMemoDrag(false); });
 /* MacとiPad（一覧とメモを並べる表示）：一覧の何もないところをクリックすると、右のメモを閉じる */
 $('listCol').addEventListener('click', function(e){
   if(NARROW.matches || !S.cur || noRowClick || mdrag || sw) return;
@@ -3430,7 +3509,7 @@ var sw=null, noRowClick=false;
 function swThr(w){ return Math.min(110, w*0.33); }
 rowsEl.addEventListener('pointerdown', function(e){
   if(e.pointerType==='mouse' || mdrag || sw) return;
-  if(e.target.closest('.mgrip,.rbtn')) return;
+  if(e.target.closest('.rbtn')) return;
   var r=e.target.closest('.row[data-id]'); if(!r) return;
   sw={ r:r, inner:r.querySelector('.rin'), id:r.dataset.id, pid:e.pointerId, x0:e.clientX, y0:e.clientY, dx:0, on:false, w:r.offsetWidth };
 });
@@ -3776,7 +3855,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集。メモを長押しして移動。タッチ端末では動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
