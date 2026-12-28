@@ -54,7 +54,6 @@ window.T={
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{copyReceived=t}}});
   S.memos.set(m.id,m);S.cur=m.id;S.view='memo';render();return {ids:[parent.id,child.id,last.id],data:JSON.stringify(itemsOf(m))};
  },
- copyGesture:()=>[outlinePress?.id||null,outlineCopy?.mode||null],
  outlineSelection:()=>({ids:outlineCopyIds(),text:outlineCopyText(),received:copyReceived,data:JSON.stringify(itemsOf(copyFixture.m))}),
  outlineCopyFinish:()=>{const {old,m}=copyFixture;endOutlineCopy();S.memos.delete(m.id);H.delete(m.id);S.cur=old.cur;S.view=old.view;if(old.clip)Object.defineProperty(navigator,'clipboard',old.clip);else delete navigator.clipboard;copyFixture=null;render()},
 
@@ -124,6 +123,15 @@ with sync_playwright() as p:
     assert [x['top'] for x in lines['more']]==['0px','1px','1px'],lines
     assert all(x['bottom']=='0px' and all(r==['0px','0px'] for r in x['rows']) for groups in lines.values() for x in groups),lines
 
+    # Timestamp is the full confirmation, not the legacy per-record timestamp.
+    stamp=ev('T.last()');assert stamp>0 and ev('T.reloadStamp()')==stamp
+    # Actual toolbar and nested menu, using the production click path.
+    # Pane boundaries match Tebikae; the toolbar keeps its original color.
+    colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#listCol'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':null;const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.tsep';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
+    assert colors==[{'hair': '#E6E9E9', 'pane': ['rgb(230, 233, 233)', 'rgb(230, 233, 233)'], 'toolbar': 'rgb(205, 210, 211)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
+    # The quick-entry region is visually distinct, in both themes; text entry is unchanged.
+    quick=ev("""()=>{const r=document.documentElement,old=r.getAttribute('data-theme'),q=document.querySelector('#qform'),i=document.querySelector('#qin');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const c=getComputedStyle(q);return {bg:c.backgroundColor,radius:c.borderRadius,border:c.borderBottomWidth,placeholder:getComputedStyle(i,'::placeholder').color,color:getComputedStyle(i).color}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}""")
+    assert quick==[{'bg':'rgb(236, 238, 238)','radius':'5px','border':'0px','placeholder':'rgb(99, 108, 109)','color':'rgb(29, 34, 36)'},{'bg':'rgb(38, 44, 46)','radius':'5px','border':'0px','placeholder':'rgb(146, 157, 159)','color':'rgb(231, 228, 221)'}],quick
     # Direct mouse selection across real independent outline editors.
     f=ev('T.outlineCopyFixture()')
     first=page.locator('#t-'+f['ids'][0]);last=page.locator('#t-'+f['ids'][2])
@@ -135,9 +143,8 @@ with sync_playwright() as p:
     # Start a new selection, not a native drag-and-drop of already selected text.
     ev("window.getSelection().removeAllRanges()")
     a=first.bounding_box();b=last.bounding_box();y=a['y']+a['height']/2
-    ev('''()=>{window.copyTrace=[];for(const type of ['pointerdown','pointermove','dragstart','pointercancel','pointerup'])document.addEventListener(type,e=>{if(window.copyTrace.length<50)window.copyTrace.push([type,e.target.closest?.('.item')?.dataset.id||e.target.tagName,e.buttons,T.copyGesture()])},true)}''')
     page.mouse.move(a['x']+5,y);page.mouse.down();page.mouse.move(b['x']+40,b['y']+b['height']/2,steps=12);page.mouse.up()
-    assert page.locator('#outlineCopyBar').is_visible(),{'trace':ev('window.copyTrace'),'errors':errors,'selection':ev('T.outlineSelection()')}
+    assert page.locator('#outlineCopyBar').is_visible(),{'errors':errors,'selection':ev('T.outlineSelection()')}
     selected=ev('T.outlineSelection()')
     expected='親の項目を選択\n\t子の項目を選択\n最後の項目を選択'
     assert selected['ids']==f['ids'] and selected['text']==expected and selected['data']==f['data'],selected
@@ -149,15 +156,6 @@ with sync_playwright() as p:
     assert not page.locator('#outlineCopyBar').is_visible() and first.get_attribute('contenteditable')=='true'
     assert ev('T.outlineSelection()')['data']==f['data']
     ev('T.outlineCopyFinish()')
-    # Timestamp is the full confirmation, not the legacy per-record timestamp.
-    stamp=ev('T.last()');assert stamp>0 and ev('T.reloadStamp()')==stamp
-    # Actual toolbar and nested menu, using the production click path.
-    # Pane boundaries match Tebikae; the toolbar keeps its original color.
-    colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#listCol'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':null;const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.tsep';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
-    assert colors==[{'hair': '#E6E9E9', 'pane': ['rgb(230, 233, 233)', 'rgb(230, 233, 233)'], 'toolbar': 'rgb(205, 210, 211)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
-    # The quick-entry region is visually distinct, in both themes; text entry is unchanged.
-    quick=ev("""()=>{const r=document.documentElement,old=r.getAttribute('data-theme'),q=document.querySelector('#qform'),i=document.querySelector('#qin');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const c=getComputedStyle(q);return {bg:c.backgroundColor,radius:c.borderRadius,border:c.borderBottomWidth,placeholder:getComputedStyle(i,'::placeholder').color,color:getComputedStyle(i).color}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}""")
-    assert quick==[{'bg':'rgb(236, 238, 238)','radius':'5px','border':'0px','placeholder':'rgb(99, 108, 109)','color':'rgb(29, 34, 36)'},{'bg':'rgb(38, 44, 46)','radius':'5px','border':'0px','placeholder':'rgb(146, 157, 159)','color':'rgb(231, 228, 221)'}],quick
     gear=page.get_by_role('button',name='設定',exact=True)
     assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
     gear.click()
