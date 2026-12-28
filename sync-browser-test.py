@@ -51,6 +51,17 @@ window.T={
  status:()=>statusInfo().text,last:()=>lastSyncConfirmed(),unsent:()=>pendingSyncCount(),listenCount:()=>listenCount,
  manual:()=>syncNow(),openSettings:()=>openSettings(),closeSettings:()=>closeSheet(),reloadStamp:()=>{lastSyncRecord=null;return lastSyncConfirmed()},
  offline:state=>Object.defineProperty(navigator,"onLine",{configurable:true,value:!state}),state:()=>JSON.parse(stateStr()),durable:async()=>JSON.parse(await IDB.get('state')),cloud:()=>fcClone(fixtureCloud),calls:()=>fcClone(fixtureCalls),
+ menuDividerFixture:()=>{
+  const previous=S.cur,m=newMemo('罫線の検証',''),ref={id:'menu-line-fixture',name:'fixture.png'};m.images=[ref];S.memos.set(m.id,m);S.cur=m.id;
+  const inspect=()=>Array.from(sheet.querySelectorAll(':scope > .lst'),g=>{const c=getComputedStyle(g);return {top:c.borderTopWidth,bottom:c.borderBottomWidth,rows:Array.from(g.children,e=>[getComputedStyle(e).borderTopWidth,getComputedStyle(e).borderBottomWidth])}});
+  try{
+    openMemoImage(ref.id);const missing=inspect();closeSheet();
+    imageURLs.set(ref.id,'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMZsAAAAASUVORK5CYII=');
+    openMemoImage(ref.id);const present=inspect();closeSheet();imageURLs.delete(ref.id);
+    $('bMenu').click();const more=inspect();
+    return {missing,present,more};
+  }finally{closeSheet();imageURLs.delete(ref.id);S.memos.delete(m.id);S.cur=previous}
+ },
  seed:async(id,body)=>{var m=newMemo('fixture','');m.id=id;m.body=body;S.memos.set(id,m);markDirty(id);await ensureLocal();},
  edit:(id,body)=>{var m=S.memos.get(id);m.body=body;touch(m);},
  save:ensureLocal,
@@ -93,6 +104,13 @@ with sync_playwright() as p:
     assert ev('T.calls()')[-1]['condition']=='?currentDocument.exists=false'
     assert ev('T.durable()')['meta']['memos']['memo']['fp']
 
+    # Open production image/overflow menus on a temporary in-memory fixture.
+    lines=ev('T.menuDividerFixture()')
+    assert [x['top'] for x in lines['missing']]==['0px','1px'],lines
+    assert [x['top'] for x in lines['present']]==['0px'],lines
+    assert [x['top'] for x in lines['more']]==['0px','1px','1px'],lines
+    assert all(x['bottom']=='0px' and all(r==['0px','0px'] for r in x['rows']) for groups in lines.values() for x in groups),lines
+
     # Timestamp is the full confirmation, not the legacy per-record timestamp.
     stamp=ev('T.last()');assert stamp>0 and ev('T.reloadStamp()')==stamp
     # Actual toolbar and nested menu, using the production click path.
@@ -111,6 +129,8 @@ with sync_playwright() as p:
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
     assert abs(menu.bounding_box()['y']-(gear.bounding_box()['y']+gear.bounding_box()['height']+4))<=1
     assert menu.locator('.wsm-label').all_text_contents()==['カテゴリの編集', '配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
+    assert menu.locator('.wsm-separator:visible').count()>0
+    assert menu.locator('.wsm-separator:visible').evaluate_all("""es=>{const p=document.createElement('span');p.style.color='var(--wu-hair)';document.body.append(p);const color=getComputedStyle(p).color;p.remove();return es.every(e=>{const c=getComputedStyle(e);return c.height==='1px'&&c.backgroundColor===color})}""")
     assert menu.locator('.wsm-version').inner_text()==version_label
     assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
     # Pointer-opened settings never draws a focus rectangle; keyboard navigation still does.

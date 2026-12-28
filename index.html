@@ -1438,6 +1438,32 @@ function createWritingSettingsMenu(o){
 :root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3){text-decoration:none}
 :root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::spelling-error{text-decoration:none}
 :root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::grammar-error{text-decoration:none}
+/* Menu dividers: separate unlike actions once; never frame action rows. */
+:root :is(.writing-settings-menu .wsm-separator,.mm .msep,#menus .toolbar-menu .hr2){
+  height:1px;flex:0 0 1px;background:var(--wu-hair)
+}
+:root :is(.writing-settings-menu .wsm-separator,.mm .msep,#menus .toolbar-menu .hr2):is(:first-child,:last-child){display:none}
+:root :is(.writing-settings-menu .wsm-separator+.wsm-separator,.mm .msep+.msep,#menus .toolbar-menu .hr2+.hr2){display:none}
+:root #ctxMenu hr{border:0;border-top:1px solid var(--wu-hair)}
+/* Legacy sheet action groups: only the boundary BETWEEN groups gets a line. */
+:root .sheet.wu-action-menu{gap:12px}
+:root :is(.sheet.wu-action-menu,.sheet.writing-history-panel)>.lst{border:0;margin:0;padding:0;gap:0}
+:root :is(.sheet.wu-action-menu,.sheet.writing-history-panel)>.lst>.li{border:0}
+:root .sheet.writing-history-panel>.lst>.li+.li{border-top:1px solid var(--wu-hair)}
+:root .sheet.wu-action-menu>.lst+.lst{border-top:1px solid var(--wu-hair);padding-top:6px}
+:root .sheet.wu-action-menu>.lst>.li+.li::before{display:none}
+/* Single-purpose choices (including PDF options) do not need data-row separators. */
+:root .modal .plist:is(.kind-list,.pick-list)>.prow::before{content:none}
+:root .modal .pgroup:has(>.plist.pick-list)>h3{border:0;padding-bottom:0}
+:root .sheet>.pick.plist,:root .sheet>.pick.plist>button,:root .sheet>.pick.plist>.newcat.addrow{border:0}
+:root .sheet>.pick.plist>button+.newcat.addrow{border:0;border-top:1px solid var(--wu-hair)}
+/* Distinct records: one light line between records, never an outside frame. */
+:root .sheet>:is(.clist,.alist),:root .sheet.wu-history-menu>.vlist{border:0}
+:root .sheet .clist .crow,:root .sheet .alist .arow,:root .sheet .clist .newcat.addrow,
+:root .sheet.wu-history-menu .vlist>:is(.vrow,.li){border:0}
+:root .sheet .clist .crow+.crow,:root .sheet .alist .arow+.arow,
+:root .sheet .clist:has(.crow) .newcat.addrow,
+:root .sheet.wu-history-menu .vlist>.vrow:not(:first-child){border-top:1px solid var(--wu-hair)}
 </style>
 </head>
 <body>
@@ -1544,7 +1570,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.17';
+var VERSION='1.63.18';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2235,6 +2261,7 @@ async function applyRemoteCats(v,fromSync,session,confirmed){
 function showCategoryConflict(){
   if(ownerLocked()||!M.cats.conflict)return;
   openSheet(function(s){
+    s.classList.add('wu-action-menu');
     var c=M.cats.conflict;s.append(el('h2',null,'カテゴリの競合'),el('p',null,'端末とクラウドのカテゴリに異なる変更があります。両方の一覧は解決時にメモとして保存します。採用する版を選んでください。採用しないカテゴリへの参照は残り、該当メモは未分類として表示されます。'));
     function lines(a){return a.length?a.map(function(x){return x.name||'無題'}).join('／'):'（なし）'}
     s.append(el('h3',null,'端末の版'),el('p',null,lines(S.cats)),el('h3',null,'クラウドの版'),el('p',null,lines(c.remote)),lst(li('端末の版を採用して同期',null,false,function(){resolveCategoryConflict(true)}),li('クラウドの版を採用',null,false,function(){resolveCategoryConflict(false)})));
@@ -2505,7 +2532,7 @@ function openVersions(id){
 }
 function drawVersions(m, list, sel){
   openSheet(function(s){
-    s.classList.add('writing-history-panel');s.spellcheck=false;
+    s.classList.add('writing-history-panel','wu-history-menu');s.spellcheck=false;
     s.append(el('h2',null,'以前の版'),el('p',null,'この端末に保存されます。固定版は通常の自動整理の対象外です。'),lst(li('この版を保存',null,false,function(){pinVersion(m.id,null)})));
     if(!list){ s.append(el('p',null,'以前の版を読み込めませんでした。')); closeRow(s); return; }
     if(!list.length){ s.append(el('p',null,'まだ以前の版はありません。')); closeRow(s); return; }
@@ -3876,6 +3903,7 @@ function openArchItems(){
 $('bMenu').addEventListener('click', function(){
   var m=cur(); if(!m) return; var hasItems=countItems(m.root)>0;
   openSheet(function(s){
+    s.classList.add('wu-action-menu');
     s.append(el('h2',null, m.title.trim()||'無題のメモ'));
     var msg=el('p','msg cm-note'); msg.setAttribute('aria-live','polite');
     s.append(lst(li('カテゴリを移す', catName(memoCat(m)), true, function(){ openMovePicker(m.id); })));
@@ -3983,7 +4011,7 @@ function changeMemoImages(m,next){
 function openMemoImage(id){
   const m=cur(),ref=memoImages(m).find(x=>x.id===id);if(!ref||ownerLocked())return;
   openSheet(s=>{
-    s.classList.add('panel','memo-image-viewer');s.append(el('h2',null,ref.name));closeX(s);
+    s.classList.add('panel','memo-image-viewer','wu-action-menu');s.append(el('h2',null,ref.name));closeX(s);
     const url=imageURLs.get(id);
     if(url){const img=el('img');img.src=url;img.alt=ref.name;s.append(img)}
     else{s.append(el('p','small','この端末には画像がありません。'));s.append(lst(li('画像を選ぶ',null,false,()=>{if(cur()!==m||ownerLocked())return;memoImageTarget={memo:m,ref,owner:imageOwner()};closeSheet();$('memoImageRestoreIn').value='';$('memoImageRestoreIn').click()})))}
