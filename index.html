@@ -1465,7 +1465,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.14';
+var VERSION='1.63.15';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2810,7 +2810,7 @@ function memoRow(m, act, sub, hitId, canMove){
   bg.append(sa, sd); row.append(bg);
   var r=el('div','rin'); row.append(r);
   var b=el('button','rmain'); b.type='button'; b.dataset.open=m.id; if(hitId) b.dataset.item=hitId;
-  if(canMove){ row.dataset.reorder='1'; b.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown'); b.title='長押しして並べ替え'; }
+  if(canMove){ row.dataset.reorder='1'; b.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown'); b.title='ドラッグして並べ替え'; }
   if(m.id===S.cur) b.setAttribute('aria-current','true');
   var title=m.title.trim(), body1=m.body.trim().split('\n')[0];
   var t=el('span','rt'+(title?'':' none'), title || body1 || '無題のメモ');
@@ -3306,7 +3306,7 @@ $('qform').addEventListener('submit', function(e){
   inp.focus();
 });
 
-/* メモの並べ替え：行を長押し（キーボードでは上下の矢印キー） */
+/* メモの並べ替え：行をドラッグ（タッチでは長押し、キーボードでは上下の矢印キー） */
 function viewList(){ return sortedMemos().filter(function(m){ return inCat(m, S.sel); }); }
 /* つまみで掴んだメモが一覧の列の左へ出たら、行は元の場所に薄く残し、メモの名前の札をマウス（指）について動かす。
    左の列のカテゴリの上にあるときは、そのカテゴリに印を付ける（今のカテゴリには付けない） */
@@ -3362,12 +3362,12 @@ rowsEl.addEventListener('keydown', function(e){
   reorderMemo(list[i].id, list[j].id, j<i ? 'before' : 'after'); renderList();
   var ng=rowsEl.querySelector('.row[data-reorder] .rmain[data-open="'+list[i].id+'"]'); if(ng) ng.focus();
 });
-/* Hold to reorder: normal tap/scroll until a stationary 500 ms hold.
+/* Reorder: mouse drag after 4 px; touch tap/scroll until a 400 ms hold.
    Touch Events let the first move after the hold cancel native scrolling
    without disabling scrolling (touch-action:none) on the whole list. */
 function installHoldDrag(root, pick, lift, move, drop){
   let pending=null, suppressed=null;
-  const HOLD=500, SLOP=8;
+  const HOLD=400, TOUCH_SLOP=12, MOUSE_START=4, TOUCH_MOVE=8;
   function attached(p){return p.item.isConnected&&root.contains(p.item)}
   function finish(apply){
     const p=pending;if(!p)return;
@@ -3378,17 +3378,24 @@ function installHoldDrag(root, pick, lift, move, drop){
     if(pending||!item)return;
     suppressed=null;
     const p=pending={item,id,x,y,touch,active:false,moved:false,timer:0};
-    p.timer=setTimeout(()=>{
-      if(pending!==p||!attached(p)){if(pending===p)finish(false);return}
-      p.active=lift(item,x,y)!==false;
-      if(!p.active)finish(false);
-    },HOLD);
+    if(touch)p.timer=setTimeout(()=>activate(p),HOLD);
+  }
+  function activate(p){
+    if(pending!==p)return false;
+    if(!attached(p)){finish(false);return false}
+    p.active=lift(p.item,p.x,p.y)!==false;
+    if(!p.active)finish(false);
+    return p.active;
   }
   function motion(x,y,e){
     const p=pending;if(!p)return;
     if(!attached(p)){finish(false);return}
-    if(!p.active){if(Math.hypot(x-p.x,y-p.y)>SLOP)finish(false);return}
-    if(Math.hypot(x-p.x,y-p.y)>SLOP)p.moved=true;
+    const distance=Math.hypot(x-p.x,y-p.y);
+    if(!p.active){
+      if(p.touch){if(distance>TOUCH_SLOP)finish(false);return}
+      if(distance<MOUSE_START||!activate(p))return;
+    }
+    if(distance>=(p.touch?TOUCH_MOVE:MOUSE_START))p.moved=true;
     if(e.cancelable)e.preventDefault();
     else if(p.touch){finish(false);return}
     move(x,y);
@@ -3855,7 +3862,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集。メモを長押しして移動。タッチ端末では動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の新規入力欄からメモを追加。タイトル・本文を編集。メモをドラッグして移動。タッチでは長押しし、動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>項目を追加し、つまみをドラッグして並び替え・階層を変更</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリを同期。履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からZIP形式で保存・読み込み。旧JSONにも対応</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
