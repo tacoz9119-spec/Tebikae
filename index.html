@@ -1467,7 +1467,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.12';
+var VERSION='1.63.13';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2376,13 +2376,18 @@ function retainedVersions(list,now){
   return keep;
 }
 async function verPrune(id){
-  if(!S.memos.has(id)||S.trash.some(function(t){return t.doc===id})||protectionBusy||!clockOkay())return;
-  var db=await verOpen();
+  var expectedOwner=historyOwner();
+  function allowed(){return historyOwner()===expectedOwner&&S.memos.has(id)&&!S.trash.some(function(t){return t.doc===id})&&!protectionBusy&&!BAK.runLocked.busy&&!inflight&&!remoteWorking&&!ownerLocked();}
+  if(!allowed())return;
+  var candidates=(await verOf(id)).filter(visibleVersion),localKeep=retainedVersions(candidates,Date.now());
+  if(!candidates.some(function(x){return !localKeep.has(x.k)}))return;
+  var now=await cleanupNow();if(now===null||!allowed())return;
+  var db=await verOpen();if(!allowed())return;
   await BAK.write(db,['snaps'],function(tx){
     var st=tx.objectStore('snaps'),q=st.index('doc').getAll(id);
     q.onsuccess=function(){
-      if(!S.memos.has(id)||S.trash.some(function(t){return t.doc===id})||protectionBusy)return;
-      var list=(q.result||[]).filter(visibleVersion),keep=retainedVersions(list,Date.now());
+      if(!allowed())return;
+      var list=(q.result||[]).filter(visibleVersion),keep=retainedVersions(list,Math.min(now,Date.now()));
       list.forEach(function(x){if(!keep.has(x.k))st.delete(x.k)});
     };
   });
@@ -2516,11 +2521,11 @@ async function restoreTrash(key){
     closeSheet();openMemo(restored);toast(renamed?'同期との衝突を避け、新しいメモとして復元しました。':'ゴミ箱から復元しました。');
   }catch(e){protectionError(e)}
 }
-async function purgeTrash(key,automatic){
+async function purgeTrash(key,automatic,verifiedNow=null){
   try{
     await protect(async function(snap,before){
       var t=S.trash.find(function(x){return x.key===key&&trashOwned(x)});if(!t)return;
-      if(automatic&&!mayExpire(t))return;
+      if(automatic&&!mayExpire(t,verifiedNow))return;
       if(M.deleted[t.doc])throw new Error('削除の同期待ちです。同期完了後に整理してください。');
       snap.trash=snap.trash.filter(function(x){return x.key!==key});
       if(!S.memos.has(t.doc)&&!snap.trash.some(function(x){return x.doc===t.doc}))snap.retired.push(t.doc);
@@ -2541,37 +2546,30 @@ async function cleanRetired(){
   });
 }
 
-var clockStart=Date.now(),monoStart=performance.now(),CLOCK_KEY='tebikae-clock-v2';
-var clockState={seen:clockStart,suspect:false};
-function recordClock(suspect){
-  try{clockState={seen:suspect?clockState.seen:Date.now(),suspect:!!suspect};localStorage.setItem(CLOCK_KEY,JSON.stringify(clockState));}
-  catch(e){clockState.suspect=true;}
-}
-function initClock(){
-  try{var old=JSON.parse(localStorage.getItem(CLOCK_KEY)||'null'),now=Date.now();
-    if(old&&old.seen){clockState=old;recordClock(old.suspect||now<old.seen-5*60000||now-old.seen>7*864e5);}
-    else recordClock(false);
-  }catch(e){clockState.suspect=true;}
-}
-function clockOkay(){
+async function cleanupNow(){
+ try{
+  const url=new URL(location.href);
+  if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))return null;
+  url.hash='';url.search='';url.searchParams.set('_history_time',crypto.randomUUID());
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
   try{
-    var shared=JSON.parse(localStorage.getItem(CLOCK_KEY)||'null');
-    return !!shared&&!shared.suspect&&!clockState.suspect&&Math.abs(Date.now()-clockStart-(performance.now()-monoStart))<5*60000;
-  }catch(e){return false;}
+   const r=await fetch(url.href,{method:'HEAD',cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+   if(!r.ok||r.redirected||r.url!==url.href)return null;
+   const server=Date.parse(r.headers.get('Date')||''),local=Date.now();
+   return Number.isFinite(server)&&server>0&&Number.isFinite(local)&&local>0?Math.min(server-1000,local):null;
+  }finally{clearTimeout(timer)}
+ }catch(e){return null}
 }
-function confirmClock(){
-  if(!confirm('現在の端末時刻：'+new Date().toLocaleString()+'\n日付・時刻が正しいことを確認し、期限による整理を再開しますか？'))return;
-  recordClock(false);clockStart=Date.now();monoStart=performance.now();openDeleted();
-}
-function mayExpire(t){
-  var now=Date.now();
-  return trashOwned(t)&&Number.isFinite(t.deletedAt)&&t.deletedAt>0&&now>=trashExpiry(t)&&clockOkay()&&!M.deleted[t.doc]&&!S.memos.has(t.doc)&&(!t.cloud||(Store.user&&Store.ready&&!offline()&&!lastError));
+function mayExpire(t,now){
+  return !ownerLocked()&&Number.isFinite(now)&&now>0&&trashOwned(t)&&Number.isFinite(t.deletedAt)&&t.deletedAt>0&&Math.min(now,Date.now())>=trashExpiry(t)&&!M.deleted[t.doc]&&!S.memos.has(t.doc)&&(!t.cloud||(Store.user&&Store.ready&&!offline()&&!lastError));
 }
 async function verCleanup(){
   if(protectionBusy||BAK.runLocked.busy||inflight||!Store.authKnown)return;
   try{
-    if(clockOkay()){recordClock(false);for(var t of S.trash.slice())if(mayExpire(t))await purgeTrash(t.key,true);}
-    else recordClock(true);
+    var expectedOwner=historyOwner(),candidates=S.trash.filter(function(t){return mayExpire(t,Date.now())});
+    if(candidates.length){var now=await cleanupNow();if(now!==null&&historyOwner()===expectedOwner){
+      for(var t of candidates){if(historyOwner()!==expectedOwner)break;if(mayExpire(t,now))await purgeTrash(t.key,true,now);}
+    }}
     await cleanRetired();
   }catch(e){}
 }
@@ -2584,7 +2582,6 @@ function openDeleted(showUnknown){
     openSheet(function(s){
       s.classList.add('writing-history-panel');s.spellcheck=false;
       var title=el('h2',null,'ゴミ箱');title.spellcheck=false;title.setAttribute('contenteditable','false');s.append(title,el('p',null,'この端末に保存。保管期間は原則30日間。'));
-      if(!clockOkay())s.append(el('p',null,'端末の時刻に不確実な変化があるため、期限による自動整理を一時停止しています。'),lst(li('端末の時刻を確認する',null,false,confirmClock)));
       if(!rows.length)s.append(el('p',null,'ゴミ箱は空です。'));
       rows.forEach(function(t,index){
         var days=Math.max(0,Math.ceil((trashExpiry(t)-Date.now())/864e5));
@@ -3934,7 +3931,6 @@ render(); paintStatus();
 loadLocal().then(async function(){
   try{legacyHistoryPresent=(await vtx('readonly',function(st){return st.count()}))>0}catch(e){legacyHistoryPresent=true}
   S.mode='ready';
-  initClock();
   if(S.sel!=='inbox' && S.sel!=='archive' && !S.cats.some(function(c){ return c.id===S.sel; })) S.sel='inbox';
   updateOwnerLock();render();paintStatus();
   Store.init();

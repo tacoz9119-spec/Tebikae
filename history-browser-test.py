@@ -36,8 +36,9 @@ window.T={
     await verPrune(id);return verOf(id);
   },
   age:async(key,days)=>{S.trash.find(t=>t.key===key).deletedAt=Date.now()-days*86400000;await persistSnapshot(stateStr());},
-  expiry:key=>mayExpire(S.trash.find(t=>t.key===key)),
-  clockSuspect:v=>{recordClock(v)},
+  expiry:async key=>mayExpire(S.trash.find(t=>t.key===key),await cleanupNow()),
+  cleanup:()=>verCleanup(),
+  cleanupUnavailable:async()=>{const original=window.fetch;window.fetch=(url,opt)=>opt?.method==='HEAD'?Promise.reject(Error('test clock offline')):original(url,opt);try{await verCleanup()}finally{window.fetch=original}},
   export:()=>exportBackup(document.createElement('p')),
   import:async data=>{var f=typeof data==='string'?new File([data],'test.json'):new File([Uint8Array.from(data)],'test.zip',{type:'application/zip'});var e=document.getElementById('fileIn'),dt=new DataTransfer();dt.items.add(f);e.files=dt.files;e.dispatchEvent(new Event('change'));},
   conditional:async conflict=>{
@@ -132,8 +133,8 @@ with sync_playwright() as p:
     row=js(a,"T.move('expire',false)")
     assert not js(a,'k=>T.expiry(k)',row['key'])
     js(a,'k=>T.age(k,31)',row['key']);assert js(a,'k=>T.expiry(k)',row['key'])
-    js(a,'T.clockSuspect(true)');assert not js(a,'k=>T.expiry(k)',row['key']);js(a,'T.clockSuspect(false)')
-    js(a,'k=>T.purge(k,true)',row['key'])
+    js(a,'T.cleanupUnavailable()');assert any(t['key']==row['key'] for t in state(a)['trash'])
+    js(a,'T.cleanup()')
     assert not any(t['key']==row['key'] for t in state(a)['trash'])
     assert not js(a,"T.history('expire')")
     for mode,expected,n in [('rev','conflict',1),('time','conflict',2),('ok','deleted',2)]:
