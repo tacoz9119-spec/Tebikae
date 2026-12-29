@@ -1632,7 +1632,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.24';
+var VERSION='1.63.25';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2888,7 +2888,7 @@ async function rescueLocal(){
   if(ownerLocked())return;
   // A portable legacy JSON of the current in-memory documents; never claim it is
   // the complete backup of history or of the server.
-  try{await saveFile('Tebikae-編集中データ退避-'+ymd(new Date())+'.json',JSON.stringify({app:'Tebikae',version:VERSION,categories:S.cats,memos:backupCurrent()},null,2),'application/json');toast('編集中のメモを退避しました。画像ファイル・履歴・ゴミ箱は含みません。');}
+  try{await saveFile('Tebikae-編集中データ退避-'+ymd(new Date())+'.json',JSON.stringify({app:'Tebikae',version:VERSION,categories:S.cats,memos:backupCurrent()},null,2),'application/json');toast('端末データを退避しました。画像ファイル・履歴・ゴミ箱は含みません。');}
   catch(e){toast('退避ファイルを保存できませんでした。');}
 }
 function ownerLocked(){return !!M.uid&&(!Store.authKnown||!Store.user||Store.user.uid!==M.uid);}
@@ -4309,7 +4309,7 @@ const settingsMenu=createWritingSettingsMenu({
   category:()=>openCatEditor(false,()=>{closeSheet();settingsMenu.back('category')}),
   backup:()=>{toast('バックアップを準備中…');exportBackup(el('p'))},
   restore:()=>{$('fileIn').value='';$('fileIn').click()},
-  trash:()=>openDeleted(),rescue:rescueLocal,rescueLabel:'編集中のメモを緊急退避',sync:()=>openSettings(),help:()=>openHelp()
+  trash:()=>openDeleted(),rescue:rescueLocal,rescueLabel:'端末データを緊急退避',sync:()=>openSettings(),help:()=>openHelp()
 });
 $('bSet').setAttribute('aria-haspopup','menu');$('bSet').setAttribute('aria-expanded','false');
 $('bSet').addEventListener('click',e=>settingsMenu.toggle(e.detail===0));$('ownerLogin').addEventListener('click',openSettings);
@@ -4325,7 +4325,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」からメモを追加。タイトル・本文を編集。メモをドラッグして移動。タッチでは長押しし、動かさず離すとメニュー</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>＋からアウトラインを追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>＋から画像を追加。ドラッグ（タッチは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押して再登録。画像ファイルは同期・バックアップ対象外</td></tr><tr><th scope="row">検索</th><td>帯の検索アイコンからメモを検索</td></tr><tr><th scope="row">書き出し</th><td>メモの操作からテキストとしてコピー</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定からJSON形式で保存・読み込み</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは設定から編集中のメモをJSON形式で退避</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」から追加。タイトル・本文を編集。本文が空でアウトラインや画像があるときは本文を非表示にする。「＋」の「本文を書く」で再表示。メモをドラッグして移動（タッチでは長押し）</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>「＋」の「アウトラインを追加」から追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>「＋」の「画像を追加」から追加。ドラッグ（タッチでは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押し、「画像を選ぶ」で再登録</td></tr><tr><th scope="row">URL</th><td>本文・アウトラインのURLは自動でリンク化。クリックするとブラウザで開く</td></tr><tr><th scope="row">検索</th><td>上部の検索欄（iPhoneでは検索アイコン）からメモを検索</td></tr><tr><th scope="row">アーカイブ</th><td>メモの操作やアウトラインの項目メニューからアーカイブ。アーカイブ一覧から元に戻せる</td></tr><tr><th scope="row">コピー</th><td>メモの操作から「テキストとしてコピー」</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は同期しない</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定の「データ管理」→「ゴミ箱」から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定の「バックアップ」からJSON形式で保存・読み込み。メモ・カテゴリ・履歴・ゴミ箱も保存対象。画像ファイルは対象外</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは、設定の「データ管理」→「端末データを緊急退避」から読み込み済みのメモをJSON形式で退避。履歴・ゴミ箱・画像ファイルは対象外</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
@@ -4451,7 +4451,7 @@ $('fileIn').addEventListener('change',async function(){
         for(const target of targets){history.push({...raw,doc:target});mapping.set(target,target)}
       }
       const hp=await BAK.historyPlan(verOpen,history,mapping,(h,target)=>{const x=BAK.parse(h.body);x.id=target;if(x.cat)x.cat=cp.mapping.get(x.cat)||'';h.body=JSON.stringify(BAK.strip(remapMemoImages(backupMemo(x),ap.map),['id']));h.owner=historyOwner();if(!h.fixed){delete h.fixed;delete h.name;}return h},w,'Tebikae');
-      if(!confirm(BAK.preview(p,w,['新規カテゴリ：'+cp.add.length+'件','追加画像：'+ap.add.size+'件','ゴミ箱への追加：'+trashAdd.length+'件','追加履歴：'+hp.add.length+'件'])))return;
+      if(!confirm(BAK.preview(p,w,['新規カテゴリ：'+cp.add.length+'件','ゴミ箱への追加：'+trashAdd.length+'件','追加履歴：'+hp.add.length+'件'])))return;
       if(stateStr()!==before||(Store.user&&Store.user.uid)!==owner)BAK.fail('読み込み準備中にデータが変更されました。もう一度選んでください。');
       if(!IDB.db)BAK.fail('端末保存領域を開けません。');
       await persistTail;if(stateStr()!==before||(Store.user&&Store.user.uid)!==owner)BAK.fail('データが変更されました。');
