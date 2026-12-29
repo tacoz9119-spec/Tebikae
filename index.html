@@ -1128,6 +1128,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
 #side .archlink .an{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #side .archlink:hover{background:var(--hov)}
 #side .archlink.on,#side .archlink.on:hover{background:var(--sel);color:var(--fg);font-weight:400}
+/* カテゴリの見出し・各カテゴリ・アーカイブの件数は右端を共通化。 */
+#side>:is(.ph,.si){padding-right:10px}
+#side>:is(.ph,.si)>.n{flex:0 0 auto;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
 /* タブ：一番右、縦線で区切って箱の印と件数だけ */
 .tabs .tsepv{flex:none;align-self:center;width:1px;height:16px;margin:0 6px;background:var(--line)}
 .tab.tarch{gap:4px}
@@ -1642,7 +1645,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.27';
+var VERSION='1.63.28';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
