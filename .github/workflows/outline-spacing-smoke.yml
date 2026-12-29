@@ -1,0 +1,26 @@
+name: Outline row spacing targeted Chrome test
+on:
+  push:
+    branches: [codex/outline-spacing-smoke-20261229]
+permissions:
+  contents: read
+jobs:
+  outline-spacing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: review
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e96823a770fe2ae69f5afae535f4aa2cc2c21e08
+          path: tebikae
+          persist-credentials: false
+      - name: Test outline sizing (installed Chrome)
+        run: |
+          google-chrome --version
+          python3 -m venv .testvenv
+          .testvenv/bin/pip -q install playwright==1.66.1
+          .testvenv/bin/python review/review-outline-spacing.py
