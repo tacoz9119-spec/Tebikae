@@ -1524,7 +1524,8 @@ function createWritingSettingsMenu(o){
 :root .wu-owner-gate #syncOwnerFreshStatus:empty{display:none}
 /* Never override visibility controlled by the protection flow. */
 :root .wu-owner-gate[hidden],:root .wu-owner-gate [hidden]{display:none!important}
-
+</style>
+<style id="app-toolbar-style">
 /* 上部：検索とアプリ全体の操作。セーフエリアを除く55pxに収める。 */
 #top{box-sizing:border-box;height:55px;padding-block:0}
 #top .search{flex:0 1 280px;min-width:0}
@@ -1645,7 +1646,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.28';
+var VERSION='1.63.29';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
