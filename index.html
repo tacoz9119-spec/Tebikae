@@ -425,7 +425,7 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .mtv{font-size:calc(var(--ts) + var(--dfs));font-weight:600;line-height:1.45;color:var(--fg)}
 .mbv{font-size:calc(var(--fs) - 1px + var(--dfs));line-height:1.75;color:var(--fg2)}
 .lwrap.on textarea{color:transparent}
-.lview a,.tx a{color:var(--caret);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
+.lview a,.tx a{color:var(--wu-link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
 .tx.lk{cursor:text}
 .row2.done .tx a{color:var(--muted)}
 .mt::placeholder,.mb::placeholder{color:var(--muted);opacity:1}
@@ -1101,9 +1101,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx button+button::before{display:none}
 .ctx .cgap{height:1px;margin:4px 0;background:var(--hair)}
 /* ===== 1.55：選んでいるものは、ごく薄い灰色の地に黒い文字。マウスを重ねた行は、それより薄い灰色 ===== */
-:root{--sel:#E6E9E9;--selfg:var(--fg);--selmut:var(--muted);--hov:#F0F1F1}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sel:#2C3335;--selfg:var(--fg);--selmut:var(--muted);--hov:#262C2E}}
-:root[data-theme="dark"]{--sel:#2C3335;--selfg:var(--fg);--selmut:var(--muted);--hov:#262C2E}
+:root{--sel:var(--wu-selected);--selfg:var(--fg);--selmut:var(--muted);--hov:var(--wu-hover)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sel:var(--wu-selected);--selfg:var(--fg);--selmut:var(--muted);--hov:var(--wu-hover)}}
+:root[data-theme="dark"]{--sel:var(--wu-selected);--selfg:var(--fg);--selmut:var(--muted);--hov:var(--wu-hover)}
 .si:hover,.dash:hover,.lst>button.li:hover,.vlist>.li.vgo:hover,.pick.plist>button:hover,.ctx button:hover,.ctx button:focus-visible,.seg button:hover,.sheet.panel .seg button:hover{background:var(--hov)}
 .si.on,.si.on:hover{background:var(--sel)}
 .seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--sel)}
@@ -1524,6 +1524,22 @@ function createWritingSettingsMenu(o){
 :root .wu-owner-gate #syncOwnerFreshStatus:empty{display:none}
 /* Never override visibility controlled by the protection flow. */
 :root .wu-owner-gate[hidden],:root .wu-owner-gate [hidden]{display:none!important}
+
+/* Series UI polish: semantic palette and system typography; never editor geometry. */
+:root,:root.ap-light{
+  --wu-ui-font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+  --wu-font:var(--wu-ui-font);
+  --wu-hover:#F0F1F1;--wu-selected:#E6E9E9;--wu-link:#1D4FB8;--wu-toolbar:#F5F6F6;--wu-action:#B23F27;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not(.ap-light){
+  --wu-hover:#262C2E;--wu-selected:#2C3335;--wu-link:#8DB6FF;--wu-toolbar:#181D1E;--wu-action:#E5835F;
+}}
+:root[data-theme="dark"]:not(.ap-light),:root.ap-dark{
+  --wu-hover:#262C2E;--wu-selected:#2C3335;--wu-link:#8DB6FF;--wu-toolbar:#181D1E;--wu-action:#E5835F;
+}
+/* Hover is distinct from the current/expanded state. */
+:root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"])[aria-expanded="true"],
+:root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):is([aria-expanded="true"],.open){background:var(--wu-selected)}
 </style>
 <style id="app-toolbar-style">
 /* 上部：検索とアプリ全体の操作。セーフエリアを除く55pxに収める。 */
@@ -1536,6 +1552,12 @@ function createWritingSettingsMenu(o){
 /* 上部ツールバーのUI書体を他の執筆アプリと統一。本文・PDF・入力サイズは変更しない。 */
 :root{--f-toolbar:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif}
 #top,#top :is(button,input),#mhead,#mhead button,#sbar,#sbar :is(button,input){font-family:var(--f-toolbar)}
+</style>
+<style id="app-visual-style">
+/* UI typography only. Note content (.mt/.mb/.tx) retains its writing font and line metrics. */
+:root :is(#top,#side,#listCol,#mhead,#sbar,.sheet,.ctx,.keys,.mempty,.outline-copy-bar){font-family:var(--wu-ui-font);font-feature-settings:"palt"}
+:root #top{background:var(--wu-toolbar)}
+@media screen{:root body::before{background:var(--wu-toolbar)}}
 </style>
 </head>
 <body>
@@ -1646,7 +1668,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.29';
+var VERSION='1.63.30';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
