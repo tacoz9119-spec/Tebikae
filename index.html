@@ -318,7 +318,6 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 /* 上の帯 */
 #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;flex:none;display:flex;align-items:center;gap:10px;background:var(--bg);border-bottom:1px solid var(--line);
   padding-block:10px;padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
-.brand{font-size:18px;letter-spacing:.02em}
 .spacer{flex:1}
 .search{display:flex;align-items:center;gap:8px;width:280px;height:34px;padding:0 10px;border-radius:5px;background:var(--sunken);color:var(--muted)}
 .search input{flex:1;min-width:0;border:0;background:transparent;font-size:14px;color:var(--fg);outline:none}
@@ -735,9 +734,6 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* 角の丸み */
 .sheet,.sheet.panel{border-radius:8px}
 .vprev{border-radius:5px}
-/* 上の帯：どの端末でも55（32のボタン＋上下11＋下の線1）。iPhone も同じ（1.28） */
-@media (min-width:760px){ #top{padding-block:11px} }
-@media (max-width:759px){ #top{padding-block:11px} }
 @media (pointer:coarse){ .si{min-height:32px;font-size:14px} .dash{min-height:32px} .archlink{min-height:32px} .btn{min-height:32px;font-size:14px} .rbtn{min-height:32px;font-size:14px} .qform input{height:32px;padding:0 10px;border-radius:5px} .qform .go{width:32px;height:32px;border-radius:5px} .ib{width:32px;height:32px;border-radius:4px} }
 @media (max-width:759px){ .ib{width:32px;height:32px;border-radius:4px} }
 /* 道具の帯が1行に収まるように、メモの一覧の欄の幅を画面の幅に合わせる（ボタンは縮めない） */
@@ -842,7 +838,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* 狭い画面（Mac の狭い窓など）では、道具どうしのすき間をなくして収める */
 @media (max-width:899px){ .mhead .wtools .tb{gap:0} }
 /* 虫眼鏡の絵の右端から歯車の絵の左端までを16に（1.42）。前は29.55。虫眼鏡を13.55右へ寄せる（押せる範囲が歯車と3.5ほど重なるが、重なった所は歯車が受け取る） */
-#top #bSearch{margin-right:-13.55px}
+#top #bSearch{margin:0}
 /* 入力欄の横のボタンを、欄の右端に組み込む（1.43）。
    押せる範囲（32×32）だけを黒くし、矢印を白で抜く。黒い部分は欄の上・下・右の端までつなげ、欄と1つの形にする。矢印はいつも出す */
 .qform,.newcat{position:relative}
@@ -1515,19 +1511,25 @@ function createWritingSettingsMenu(o){
 :root .wu-owner-gate #syncOwnerFreshStatus:empty{display:none}
 /* Never override visibility controlled by the protection flow. */
 :root .wu-owner-gate[hidden],:root .wu-owner-gate [hidden]{display:none!important}
+
+/* 上部：検索とアプリ全体の操作。セーフエリアを除く55pxに収める。 */
+#top{box-sizing:border-box;height:55px;padding-block:0}
+#top .search{flex:0 1 280px;min-width:0}
+@media(min-width:760px){#main{padding-block-start:10px}}
+@media(pointer:coarse){#top #bSearch{width:44px;height:44px}}
+
 </style>
 </head>
 <body>
 <div class="app" id="app" data-view="list">
   <header id="top">
-    <span class="brand">Tebikae</span>
-    <span class="spacer"></span>
     <label class="search" for="q">
       <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg>
       <span class="sr">すべてのメモを検索</span>
       <input id="q" type="search" placeholder="すべてのメモを検索" autocomplete="off">
     </label>
     <button type="button" class="ib" id="bSearch" aria-label="検索"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg></button>
+    <span class="spacer"></span>
     <button type="button" class="ib" id="bSet" aria-label="設定" title="設定"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <span id="syncMark" role="status" data-st="busy" aria-label="接続中…" title="接続中…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/><path class="m m-done" d="M9.5 14.2l1.8 1.8 3.4-3.6"/><path class="m m-busy" d="M9.3 14.6h.01M12 14.6h.01M14.7 14.6h.01" stroke-width="2.4"/><path class="m m-off" d="M3.5 3.5l17 17"/><path class="m m-err" d="M12 11.3v2.6M12 16.4h.01" stroke-width="2.2"/></svg></span>
   </header>
@@ -1626,7 +1628,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.22';
+var VERSION='1.63.23';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
