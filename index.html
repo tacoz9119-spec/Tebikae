@@ -1540,6 +1540,21 @@ function createWritingSettingsMenu(o){
 /* Hover is distinct from the current/expanded state. */
 :root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"])[aria-expanded="true"],
 :root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):is([aria-expanded="true"],.open){background:var(--wu-selected)}
+
+/* Series UI polish: shared rhythms for lists, panel headings and UI entry forms. */
+:root{
+  --wu-panel-gap:8px;
+  --wu-list-gap:6px;
+  --wu-list-heading-height:43px;
+  --wu-list-heading-bottom:9px;
+  --wu-search-height:34px;
+  --wu-list-row-desktop:36px;
+  --wu-list-row-pad-block:6px;
+  --wu-list-row-pad-inline:12px;
+  --wu-entry-gap:4px;
+  --wu-entry-padding:8px 10px 6px;
+  --wu-entry-height:30px;
+}
 </style>
 <style id="app-toolbar-style">
 /* 上部：検索とアプリ全体の操作。セーフエリアを除く55pxに収める。 */
@@ -1558,6 +1573,12 @@ function createWritingSettingsMenu(o){
 :root :is(#top,#side,#listCol,#mhead,#sbar,.sheet,.ctx,.keys,.mempty,.outline-copy-bar){font-family:var(--wu-ui-font);font-feature-settings:"palt"}
 :root #top{background:var(--wu-toolbar)}
 @media screen{:root body::before{background:var(--wu-toolbar)}}
+
+/* Panel header rhythm; count columns keep their existing right alignment. */
+:root :is(#side,#listCol) .ph{height:var(--wu-list-heading-height);flex-shrink:0;align-items:baseline;gap:var(--wu-panel-gap);line-height:1.5;padding-top:12px;padding-bottom:var(--wu-list-heading-bottom)}
+:root #top .search{height:var(--wu-search-height)}
+:root .row+.row::before,:root #side .archlink::before{background:var(--wu-hair)}
+@media(min-width:760px) and (pointer:fine){:root{--rowh:var(--wu-list-row-desktop)}}
 </style>
 </head>
 <body>
@@ -1668,7 +1689,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.30';
+var VERSION='1.63.31';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
