@@ -276,7 +276,7 @@ g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
   --line:#CDD2D3; --line2:#C3C8C9; --sep:#DCE0E1; --mark:#2D5B8C; --caret:#2563EB; --danger:#B3261E; --on:#FCFCFB;
   --overlay:rgba(29,34,36,.45); --shadow:rgba(29,34,36,.16);
   --font:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
-  --dfs:0px; --fs:16px; --rh:40px; --bw:26px; --ts:22px; --rowh:50px; --rowf:16px;
+  --dfs:0px; --fs:16px; --rh:36px; --bw:26px; --ts:22px; --rowh:50px; --rowf:16px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#131718; --surface:#1E2325; --sunken:#262C2E; --weak:#2A3133; --fg:#E7E4DD; --fg2:#C9CCC8; --muted:#98A2A4;
@@ -289,8 +289,8 @@ g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
   --overlay:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.5); color-scheme:dark;
 }
 
-@media (min-width:760px) and (pointer:fine){:root{--fs:15px; --rh:32px; --bw:22px; --ts:21px; --rowh:36px; --rowf:14px}}
-@media (min-width:760px) and (pointer:coarse){:root{--fs:17px; --rh:42px; --ts:24px; --rowh:44px; --rowf:15px}}
+@media (min-width:760px) and (pointer:fine){:root{--fs:15px; --rh:28px; --bw:22px; --ts:21px; --rowh:36px; --rowf:14px}}
+@media (min-width:760px) and (pointer:coarse){:root{--fs:17px; --rh:38px; --ts:24px; --rowh:44px; --rowf:15px}}
 
 [hidden]{display:none!important}
 html{height:100%;box-sizing:border-box}
@@ -1626,7 +1626,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.20';
+var VERSION='1.63.21';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
