@@ -871,7 +871,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
   #rows.qjoin .grp>.row:first-child{border-top-left-radius:0;border-top-right-radius:0}
   #rows.qjoin .grp>.row:first-child::before{left:16px;right:0}
 }
-/* カテゴリの編集・メモを移す画面：メモの一覧と同じ形の一覧（枠で囲み、行のあいだに区切り線）。最後の行が「＋ 新しいカテゴリ」 */
+/* カテゴリの編集・メモを移す画面：既存カテゴリの一覧。移動先選択では末尾から新規作成も可能 */
 .clist,.pick.plist{display:flex;flex-direction:column;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
 .clist>div>p{margin:0;padding:0 16px;min-height:var(--rowh);display:flex;align-items:center;color:var(--muted)}
 .clist .crow,.newcat.addrow,.pick.plist>button{position:relative;min-height:var(--rowh);margin:0;padding:0 4px;gap:6px;background:transparent;border:0;border-radius:0}
@@ -1030,6 +1030,15 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .qform .aplus,.qform input::placeholder{color:var(--memo-create-placeholder)}
 #rows.qjoin{margin-top:6px}
 #rows.qjoin .grp>.row:first-child::before{display:none}
+/* カテゴリの新規入力は一覧から分離し、メモを書く欄と同じ配色・余白にする。 */
+.sheet>.category-create{display:flex;align-items:center;gap:8px;flex:none;min-height:var(--rowh);margin:0;padding:0 10px;box-sizing:border-box;border:0;border-radius:5px;background:var(--sunken)}
+.sheet>.category-create input,.sheet>.category-create input:focus{flex:1;min-width:0;width:100%;height:var(--rowh);margin:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:calc(var(--rowf) + var(--dfs));outline:none}
+.sheet>.category-create input::placeholder{color:var(--memo-create-placeholder);opacity:1}
+.sheet>.category-create .category-add{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--fg2);font:400 14px/1.6 var(--wu-font);white-space:nowrap}
+.sheet>.category-create .category-add:disabled{color:var(--memo-create-placeholder);opacity:.65;cursor:default}
+.sheet>.category-create .category-add:focus-visible{outline:2px solid var(--caret);outline-offset:2px}
+.sheet>.category-create:focus-within{box-shadow:inset 0 0 0 1px var(--line2)}
+@media (pointer:coarse){.sheet>.category-create .category-add{min-height:44px}}
 @media (max-width:759px){
   .rows .grp{background:transparent;border:0;border-radius:0}
   .rows .row,.rows .row:first-child,.rows .row:last-child{border-radius:0}
@@ -1112,7 +1121,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* ===== 1.56：選んでいるものは太字にせず、地の色だけで示す ===== */
 .si.on,.si.on .n,.archlink.on,.tab.on,.row.on .rt,.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{font-weight:400}
 /* ===== 1.57：アーカイブの入口 ===== */
-/* 左の列：「＋ カテゴリを追加」の下に細い線を引き、カテゴリと同じ形の行として置く */
+/* 左の列：カテゴリ一覧とアーカイブを薄い線で区別する */
 #side .archlink{position:relative;display:flex;align-items:center;gap:6px;min-height:34px;margin-top:17px;padding:5px 10px;border:0;border-radius:4px;background:transparent;color:var(--fg2);font-size:14px;font-weight:400}
 #side .archlink::before{content:"";position:absolute;left:0;right:0;top:-9px;height:1px;background:var(--hair)}
 #side .archlink svg{flex:none;color:var(--muted)}
@@ -1633,7 +1642,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.26';
+var VERSION='1.63.27';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2926,7 +2935,6 @@ function renderSide(){
     if(S.sel===c.id) b.setAttribute('aria-current','true');
     b.append(el('span',null,c.name), el('span','n',String(countIn(c.id)))); s.append(b);
   });
-  var add=el('button','dash','＋ カテゴリを追加'); add.type='button'; add.addEventListener('click', function(){ openCatEditor(true); }); s.append(add);
   var al=el('button','si archlink'+(S.sel==='archive'?' on':'')); al.type='button'; al.dataset.sel='archive'; al.innerHTML=ICON.box;
   if(S.sel==='archive') al.setAttribute('aria-current','true');
   al.append(el('span','an','アーカイブ'), el('span','n',String(countIn('archive')))); s.append(al);
@@ -4011,8 +4019,8 @@ function openMovePicker(id){
 $('chip').addEventListener('click', function(){ if(S.cur) openMovePicker(S.cur); });
 $('chip2').addEventListener('click', function(){ if(S.cur) openMovePicker(S.cur); });
 
-/* back：設定から開いたときに、設定へ戻る関数。一覧の「＋カテゴリを追加」から開いたときはなし */
-function openCatEditor(focusNew, back){
+/* back：設定へ戻る関数 */
+function openCatEditor(back){
   openSheet(function(s){
     s.append(el('h2',null,'カテゴリの編集'));
     var list=el('div'), cframe=el('div','clist'); cframe.append(list); s.append(cframe);
@@ -4060,15 +4068,13 @@ function openCatEditor(focusNew, back){
     }
     list.addEventListener('pointerup', function(e){ if(cdrag && e.pointerId===cdrag.pid) endC(true); });
     list.addEventListener('pointercancel', function(e){ if(cdrag && e.pointerId===cdrag.pid) endC(false); });
-    var nc=el('form','newcat'), inp=document.createElement('input'); inp.type='text'; inp.placeholder='新しいカテゴリの名前'; inp.setAttribute('aria-label','新しいカテゴリの名前'); inp.id='newcat';
-    /* 追加のボタンは、メモを書く欄の「↓」と同じ形。カテゴリは上の一覧に入るので「↑」 */
-    var go=el('button','go'); go.type='submit'; go.setAttribute('aria-label','カテゴリを追加'); go.title='追加';
-    go.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15.5v-11M5 9.5l5-5 5 5"/></svg>';
+    var nc=el('form','category-create'), inp=document.createElement('input'); inp.type='text'; inp.placeholder='新しいカテゴリ'; inp.setAttribute('aria-label','新しいカテゴリの名前'); inp.id='newcat';
+    var go=el('button','category-add','追加'); go.type='submit'; go.setAttribute('aria-label','カテゴリを追加'); go.disabled=true;
     nc.append(inp, go);
-    nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } addCategory(v); inp.value=''; draw(); renderSide(); renderTabs(); inp.focus(); });
-    nc.classList.add('addrow'); nc.insertBefore(el('span','aplus'), inp); nc.firstChild.innerHTML='<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg>'; inp.placeholder='新しいカテゴリ'; cframe.append(nc);
+    inp.addEventListener('input', function(){ go.disabled=!inp.value.trim(); });
+    nc.addEventListener('submit', function(e){ e.preventDefault(); var v=inp.value.trim(); if(!v){ inp.focus(); return; } addCategory(v); inp.value=''; go.disabled=true; draw(); renderSide(); renderTabs(); inp.focus(); });
+    s.append(nc);
     closeX(s, back || closeSheet);
-    if(focusNew) setTimeout(function(){ inp.focus(); }, 60);
   });
 }
 function delCatNow(c, back){
@@ -4076,14 +4082,14 @@ function delCatNow(c, back){
   S.cats=S.cats.filter(function(x){ return x.id!==c.id; });
   S.memos.forEach(function(m){ if(m.cat===c.id){ m.cat=''; touch(m); moved.push(m.id); } });
   if(wasSel) S.sel='inbox';
-  saveMeta(); render(); openCatEditor(false, back);
+  saveMeta(); render(); openCatEditor(back);
   toast('「'+short(name)+'」を削除しました'+(moved.length ? '。メモ'+moved.length+'件は未分類に移りました' : ''), '元に戻す', function(){
     if(S.cats.some(function(x){ return x.id===c.id; })) return;
     S.cats.splice(Math.max(0, Math.min(at, S.cats.length)), 0, { id:c.id, name:c.name });
     moved.forEach(function(id){ var m=S.memos.get(id); if(m && m.cat===''){ m.cat=c.id; touch(m); } });
     if(wasSel && S.sel==='inbox') S.sel=c.id;
     saveMeta(); render();
-    if(!ov.hidden && sheet.querySelector('.clist')) openCatEditor(false, back);
+    if(!ov.hidden && sheet.querySelector('.clist')) openCatEditor(back);
   });
 }
 
@@ -4307,7 +4313,7 @@ const settingsMenu=createWritingSettingsMenu({
   version:()=>VERSION,
   anchor:()=>$('bSet'),locked:ownerLocked,theme:()=>pref('theme')||'auto',
   setTheme:v=>{pref('theme',v);applyTheme()},
-  category:()=>openCatEditor(false,()=>{closeSheet();settingsMenu.back('category')}),
+  category:()=>openCatEditor(()=>{closeSheet();settingsMenu.back('category')}),
   backup:()=>{toast('バックアップを準備中…');exportBackup(el('p'))},
   restore:()=>{$('fileIn').value='';$('fileIn').click()},
   trash:()=>openDeleted(),rescue:rescueLocal,rescueLabel:'端末データを緊急退避',sync:()=>openSettings(),help:()=>openHelp()
@@ -4326,7 +4332,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」から追加。タイトル・本文を編集。本文が空でアウトラインや画像があるときは本文を非表示にする。「＋」の「本文を書く」で再表示。メモをドラッグして移動（タッチでは長押し）</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で管理。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>「＋」の「アウトラインを追加」から追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>「＋」の「画像を追加」から追加。ドラッグ（タッチでは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押し、「画像を選ぶ」で再登録</td></tr><tr><th scope="row">URL</th><td>本文・アウトラインのURLは自動でリンク化。クリックするとブラウザで開く</td></tr><tr><th scope="row">検索</th><td>上部の検索欄（iPhoneでは検索アイコン）からメモを検索</td></tr><tr><th scope="row">アーカイブ</th><td>メモの操作やアウトラインの項目メニューからアーカイブ。アーカイブ一覧から元に戻せる</td></tr><tr><th scope="row">コピー</th><td>メモの操作から「テキストとしてコピー」</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は同期しない</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定の「データ管理」→「ゴミ箱」から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定の「バックアップ」からJSON形式で保存・読み込み。メモ・カテゴリ・履歴・ゴミ箱も保存対象。画像ファイルは対象外</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは、設定の「データ管理」→「端末データを緊急退避」から読み込み済みのメモをJSON形式で退避。履歴・ゴミ箱・画像ファイルは対象外</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」から追加。タイトル・本文を編集。本文が空でアウトラインや画像があるときは本文を非表示にする。「＋」の「本文を書く」で再表示。メモをドラッグして移動（タッチでは長押し）</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で追加・名称変更・並べ替え・削除。「新しいカテゴリ」に名前を入力して「追加」（Enterでも追加可能）。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>「＋」の「アウトラインを追加」から追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>「＋」の「画像を追加」から追加。ドラッグ（タッチでは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押し、「画像を選ぶ」で再登録</td></tr><tr><th scope="row">URL</th><td>本文・アウトラインのURLは自動でリンク化。クリックするとブラウザで開く</td></tr><tr><th scope="row">検索</th><td>上部の検索欄（iPhoneでは検索アイコン）からメモを検索</td></tr><tr><th scope="row">アーカイブ</th><td>メモの操作やアウトラインの項目メニューからアーカイブ。アーカイブ一覧から元に戻せる</td></tr><tr><th scope="row">コピー</th><td>メモの操作から「テキストとしてコピー」</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は同期しない</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定の「データ管理」→「ゴミ箱」から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定の「バックアップ」からJSON形式で保存・読み込み。メモ・カテゴリ・履歴・ゴミ箱も保存対象。画像ファイルは対象外</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは、設定の「データ管理」→「端末データを緊急退避」から読み込み済みのメモをJSON形式で退避。履歴・ゴミ箱・画像ファイルは対象外</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });
