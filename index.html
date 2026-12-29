@@ -276,7 +276,7 @@ g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
   --line:#CDD2D3; --line2:#C3C8C9; --sep:#DCE0E1; --mark:#2D5B8C; --caret:#2563EB; --danger:#B3261E; --on:#FCFCFB;
   --overlay:rgba(29,34,36,.45); --shadow:rgba(29,34,36,.16);
   --font:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
-  --dfs:0px; --fs:16px; --rh:36px; --bw:26px; --ts:22px; --rowh:50px; --rowf:16px;
+  --dfs:0px; --fs:16px; --rh:36px; --bw:26px; --ts:18px; --rowh:50px; --rowf:16px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#131718; --surface:#1E2325; --sunken:#262C2E; --weak:#2A3133; --fg:#E7E4DD; --fg2:#C9CCC8; --muted:#98A2A4;
@@ -289,8 +289,8 @@ g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
   --overlay:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.5); color-scheme:dark;
 }
 
-@media (min-width:760px) and (pointer:fine){:root{--fs:15px; --rh:28px; --bw:22px; --ts:21px; --rowh:36px; --rowf:14px}}
-@media (min-width:760px) and (pointer:coarse){:root{--fs:17px; --rh:38px; --ts:24px; --rowh:44px; --rowf:15px}}
+@media (min-width:760px) and (pointer:fine){:root{--fs:15px; --rh:28px; --bw:22px; --ts:18px; --rowh:36px; --rowf:14px}}
+@media (min-width:760px) and (pointer:coarse){:root{--fs:17px; --rh:38px; --ts:18px; --rowh:44px; --rowf:15px}}
 
 [hidden]{display:none!important}
 html{height:100%;box-sizing:border-box}
@@ -415,14 +415,14 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .mcol{position:relative;max-width:720px}
 .abanner{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;border-radius:5px;background:var(--sunken);font-size:13px;color:var(--fg2)}
 .mt,.mb{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;resize:none;overflow:hidden;outline:none;caret-color:var(--caret)}
-.mt{font-size:calc(var(--ts) + var(--dfs));font-weight:500;line-height:1.45;color:var(--fg)}
+.mt{font-size:calc(var(--ts) + var(--dfs));font-weight:600;line-height:1.45;color:var(--fg)}
 .mb{font-size:calc(var(--fs) - 1px + var(--dfs));line-height:1.75;color:var(--fg2)}
 .lwrap{position:relative}
 .lwb{margin-top:6px}
 .lwb.quiet{display:none}
 .lview{position:absolute;inset:0;white-space:pre-wrap;overflow-wrap:break-word;cursor:text}
 .lview[hidden]{display:none}
-.mtv{font-size:calc(var(--ts) + var(--dfs));font-weight:500;line-height:1.45;color:var(--fg)}
+.mtv{font-size:calc(var(--ts) + var(--dfs));font-weight:600;line-height:1.45;color:var(--fg)}
 .mbv{font-size:calc(var(--fs) - 1px + var(--dfs));line-height:1.75;color:var(--fg2)}
 .lwrap.on textarea{color:transparent}
 .lview a,.tx a{color:var(--caret);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
@@ -752,12 +752,13 @@ body.nosel{-webkit-user-select:none;user-select:none}
    枠のあるボタン（文字のボタン・切り替え・道具の帯・＋カテゴリを追加・カテゴリの札・お知らせの「元に戻す」）は13
    枠のない押すもの（タブ・カテゴリの行・メニュー・カテゴリを選ぶ一覧・戻る・キャンセル）は14のまま
    文字のリンク（パスワードを忘れた場合）・開閉の印は12 */
-:root{--ts:22px}
+:root{--ts:18px}
 @media (pointer:fine){ :root{--fs:14px;--rowf:14px} }
 @media (pointer:coarse) and (min-width:701px) and (min-height:501px){ :root{--fs:14px;--rowf:14px} }
 @media (pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){ :root{--fs:16px;--rowf:16px} }
 .mb,.mbv{font-size:calc(var(--fs) + var(--dfs))}
 @media (pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){
+  textarea.mt,.lview.mtv{font-size:max(16px, calc(var(--ts) + var(--dfs)))!important}
   textarea.mb,.lview.mbv{font-size:max(16px, calc(var(--fs) + var(--dfs)))!important}
 }
 .btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.chip span,.tb button,.sb .n,.sheet .sb .n,.sheet.panel .btn,.sheet.panel .seg button,.sheet.panel .sb .n{font-size:13px}
@@ -998,7 +999,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 }
 @media (min-width:760px) and (max-width:1099px){ #listCol{width:clamp(268px, calc(100vw - 552px), 338px)} }
 .keys{border-top-color:var(--hair)}
-.mt,.mtv{font-weight:700}
+.mt,.mtv{font-weight:600}
 
 /* 左の列のカテゴリ */
 .si{border-radius:4px}
@@ -1632,7 +1633,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.25';
+var VERSION='1.63.26';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
