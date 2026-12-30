@@ -801,10 +801,6 @@ body.nosel{-webkit-user-select:none;user-select:none}
 #syncMark .m{display:none}
 #syncMark[data-st="done"] .m-done,#syncMark[data-st="busy"] .m-busy,#syncMark[data-st="off"] .m-off,#syncMark[data-st="err"] .m-err{display:inline}
 #syncMark[data-st="err"]{color:var(--danger)}
-/* 歯車（設定）の絵の右端から雲（同期）の絵の左端までを16に（1.36）。
-   前は25.75（帯の部品の間隔10＋ボタンの中の余白）。雲は右端のまま、歯車を9.75右へ寄せる（線の太さを含めた絵の端どうしで16）。
-   検索などは歯車と一緒に動くので、ほかのアイコンどうしの間隔は変わらない。部品の間隔10はどの幅でも同じ */
-#top #bSet{margin-right:-9.75px}
 /* キーボードを閉じるボタン（1.37）：hidden のときは確実に消す */
 #bKbd[hidden]{display:none}
 /* ===== 項目の道具：帯状のメニュー（Hongaki・Bunpitu と同じ。1.38） =====
@@ -838,7 +834,6 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .mhead .wtools .tb button:hover{background:var(--sunken)}
 /* 狭い画面（Mac の狭い窓など）では、道具どうしのすき間をなくして収める */
 @media (max-width:899px){ .mhead .wtools .tb{gap:0} }
-/* 虫眼鏡の絵の右端から歯車の絵の左端までを16に（1.42）。前は29.55。虫眼鏡を13.55右へ寄せる（押せる範囲が歯車と3.5ほど重なるが、重なった所は歯車が受け取る） */
 #top #bSearch{margin:0}
 /* 入力欄の横のボタンを、欄の右端に組み込む（1.43）。
    押せる範囲（32×32）だけを黒くし、矢印を白で抜く。黒い部分は欄の上・下・右の端までつなげ、欄と1つの形にする。矢印はいつも出す */
@@ -1558,7 +1553,7 @@ function createWritingSettingsMenu(o){
 </style>
 <style id="app-toolbar-style">
 /* 上部：検索とアプリ全体の操作。セーフエリアを除く55pxに収める。 */
-#top{box-sizing:border-box;height:55px;padding-block:0}
+#top{box-sizing:border-box;height:55px;padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));gap:8px}
 #top .search{flex:0 1 280px;min-width:0}
 @media(min-width:760px){#main{padding-block-start:10px}}
 @media(pointer:coarse){#top #bSearch{width:44px;height:44px}}
@@ -1584,6 +1579,7 @@ function createWritingSettingsMenu(o){
 <body>
 <div class="app" id="app" data-view="list">
   <header id="top">
+    <button type="button" class="ib" id="bSet" aria-label="メニュー" title="メニュー" aria-haspopup="menu" aria-expanded="false" aria-controls="writingSettingsMenu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <label class="search" for="q">
       <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg>
       <span class="sr">すべてのメモを検索</span>
@@ -1591,7 +1587,6 @@ function createWritingSettingsMenu(o){
     </label>
     <button type="button" class="ib" id="bSearch" aria-label="検索"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg></button>
     <span class="spacer"></span>
-    <button type="button" class="ib" id="bSet" aria-label="設定" title="設定"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <span id="syncMark" role="status" data-st="busy" aria-label="接続中…" title="接続中…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5z"/><path class="m m-done" d="M9.5 14.2l1.8 1.8 3.4-3.6"/><path class="m m-busy" d="M9.3 14.6h.01M12 14.6h.01M14.7 14.6h.01" stroke-width="2.4"/><path class="m m-off" d="M3.5 3.5l17 17"/><path class="m m-err" d="M12 11.3v2.6M12 16.4h.01" stroke-width="2.2"/></svg></span>
   </header>
 
@@ -1689,7 +1684,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.31';
+var VERSION='1.63.32';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -2372,7 +2367,7 @@ async function applyRemoteCats(v,fromSync,session,confirmed){
       S.cats=snap.cats;M.cats=m;M.lastConfirmed=snap.meta.lastConfirmed;
       cancelJob('cats');
       if(!ov.hidden&&sheet.querySelector('.clist'))closeSheet();
-      if(m.conflict){closeSheet();toast('カテゴリの競合を検出しました。設定の「同期」から両方の版を確認できます。',null,null,9000);}
+      if(m.conflict){closeSheet();toast('カテゴリの競合を検出しました。左上のメニューの「同期」から両方の版を確認できます。',null,null,9000);}
     });
   },fromSync);
   return true;
@@ -2853,7 +2848,7 @@ async function restoreLegacy(x){
 }
 
 
-/* ---------- ログイン（設定の「同期」） ---------- */
+/* ---------- ログイン（メニューの「同期」） ---------- */
 var syncDraw=null, syncBusy=false;
 function authError(e){
   var c=e && e.code || '';
@@ -4365,7 +4360,7 @@ const settingsMenu=createWritingSettingsMenu({
   restore:()=>{$('fileIn').value='';$('fileIn').click()},
   trash:()=>openDeleted(),rescue:rescueLocal,rescueLabel:'端末データを緊急退避',sync:()=>openSettings(),help:()=>openHelp()
 });
-$('bSet').setAttribute('aria-haspopup','menu');$('bSet').setAttribute('aria-expanded','false');
+$('writingSettingsMenu').setAttribute('aria-label','メニュー');
 $('bSet').addEventListener('click',e=>settingsMenu.toggle(e.detail===0));$('ownerLogin').addEventListener('click',openSettings);
 function openSettings(){
   openSheet(function(s){
@@ -4379,7 +4374,7 @@ function openSettings(){
 function styleCommonSettings(s){
   s.querySelectorAll('.lst').forEach(b=>{if(b.closest('.sform'))return;b.classList.add('cm-box');for(const r of b.children){if(!r.classList.contains('li'))continue;r.classList.add('cm-row');if(r.classList.contains('dan'))r.classList.add('cm-danger');r.querySelector('.lt')?.classList.add('cm-label');r.querySelector('.r')?.classList.add('cm-value')}});
 }
-function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」から追加。タイトル・本文を編集。本文が空でアウトラインや画像があるときは本文を非表示にする。「＋」の「本文を書く」で再表示。メモをドラッグして移動（タッチでは長押し）</td></tr><tr><th scope="row">カテゴリ</th><td>設定の「カテゴリの編集」で追加・名称変更・並べ替え・削除。「新しいカテゴリ」に名前を入力して「追加」（Enterでも追加可能）。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>「＋」の「アウトラインを追加」から追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>「＋」の「画像を追加」から追加。ドラッグ（タッチでは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押し、「画像を選ぶ」で再登録</td></tr><tr><th scope="row">URL</th><td>本文・アウトラインのURLは自動でリンク化。クリックするとブラウザで開く</td></tr><tr><th scope="row">検索</th><td>上部の検索欄（iPhoneでは検索アイコン）からメモを検索</td></tr><tr><th scope="row">アーカイブ</th><td>メモの操作やアウトラインの項目メニューからアーカイブ。アーカイブ一覧から元に戻せる</td></tr><tr><th scope="row">コピー</th><td>メモの操作から「テキストとしてコピー」</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は同期しない</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>設定の「データ管理」→「ゴミ箱」から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>設定の「バックアップ」からJSON形式で保存・読み込み。メモ・カテゴリ・履歴・ゴミ箱も保存対象。画像ファイルは対象外</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは、設定の「データ管理」→「端末データを緊急退避」から読み込み済みのメモをJSON形式で退避。履歴・ゴミ箱・画像ファイルは対象外</td></tr></table>');});}
+function openHelp(){openSheet(function(s){s.classList.add('panel');var hd=el('div','phead');hd.append(el('h2',null,'ヘルプ'));s.append(hd);closeX(s,()=>{closeSheet();settingsMenu.back('help')});s.insertAdjacentHTML('beforeend','<table class="common-help-table"><tr><th scope="row">メモ</th><td>一覧の「メモを書く」から追加。タイトル・本文を編集。本文が空でアウトラインや画像があるときは本文を非表示にする。「＋」の「本文を書く」で再表示。メモをドラッグして移動（タッチでは長押し）</td></tr><tr><th scope="row">カテゴリ</th><td>左上のメニューの「カテゴリの編集」で追加・名称変更・並べ替え・削除。「新しいカテゴリ」に名前を入力して「追加」（Enterでも追加可能）。メモの操作からカテゴリを移動</td></tr><tr><th scope="row">アウトライン</th><td>「＋」の「アウトラインを追加」から追加。項目をドラッグして並べ替え・階層を変更。複数項目を選択してコピーできる。Return：次の項目、Tab／⇧Tab：字下げ／字上げ、⌘↑↓：移動、⌘.：開閉、⌘Return：打ち消し線</td></tr><tr><th scope="row">画像</th><td>「＋」の「画像を追加」から追加。ドラッグ（タッチでは長押し）で並べ替え、押すと拡大・削除できる。画像がない端末では画像名を押し、「画像を選ぶ」で再登録</td></tr><tr><th scope="row">URL</th><td>本文・アウトラインのURLは自動でリンク化。クリックするとブラウザで開く</td></tr><tr><th scope="row">検索</th><td>上部の検索欄（iPhoneでは検索アイコン）からメモを検索</td></tr><tr><th scope="row">アーカイブ</th><td>メモの操作やアウトラインの項目メニューからアーカイブ。アーカイブ一覧から元に戻せる</td></tr><tr><th scope="row">コピー</th><td>メモの操作から「テキストとしてコピー」</td></tr><tr><th scope="row">保存・同期</th><td>端末に自動保存。ログイン中はメモ・カテゴリ・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は同期しない</td></tr><tr><th scope="row">以前の版</th><td>メモの操作から自動保存された版を確認・復元。重要な版は固定保存できる</td></tr><tr><th scope="row">ゴミ箱</th><td>左上のメニューの「データ管理」→「ゴミ箱」から削除したメモを確認。原則30日間保管し、復元・完全削除が可能</td></tr><tr><th scope="row">バックアップ</th><td>左上のメニューの「バックアップ」からJSON形式で保存・読み込み。メモ・カテゴリ・履歴・ゴミ箱も保存対象。画像ファイルは対象外</td></tr><tr><th scope="row">緊急退避</th><td>端末保存に失敗したときは、左上のメニューの「データ管理」→「端末データを緊急退避」から読み込み済みのメモをJSON形式で退避。履歴・ゴミ箱・画像ファイルは対象外</td></tr></table>');});}
 function segOf(opts, curv, fn){
   var g=el('div','seg'); g.setAttribute('role','group');
   opts.forEach(function(o){ var b=el('button',null,o[1]); b.type='button'; b.setAttribute('aria-pressed', String(o[0]===curv)); b.addEventListener('click', function(){ g.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); }); b.setAttribute('aria-pressed','true'); fn(o[0]); }); g.append(b); });

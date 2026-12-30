@@ -156,10 +156,13 @@ with sync_playwright() as p:
     assert not page.locator('#outlineCopyBar').is_visible() and first.get_attribute('contenteditable')=='true'
     assert ev('T.outlineSelection()')['data']==f['data']
     ev('T.outlineCopyFinish()')
-    gear=page.get_by_role('button',name='設定',exact=True)
+    gear=page.get_by_role('button',name='メニュー',exact=True)
     assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
+    bounds=gear.bounding_box()
+    search=page.locator('#top label[for="q"]').bounding_box()
+    assert abs(bounds['x']-16)<=1 and search['x']>=bounds['x']+bounds['width']+7,(bounds,search)
     gear.click()
-    menu=page.get_by_role('menu',name='設定',exact=True)
+    menu=page.get_by_role('menu',name='メニュー',exact=True)
     menu.wait_for(state='visible')
     assert not page.locator('.common-settings:visible').count()
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
@@ -204,7 +207,7 @@ with sync_playwright() as p:
     menu.get_by_role('menuitem',name='ヘルプ',exact=True).click()
     help_table=page.locator('.common-help-table')
     help_table.wait_for(state='visible')
-    assert '設定の「バックアップ」からJSON形式' in help_table.inner_text()
+    assert '左上のメニューの「バックアップ」からJSON形式' in help_table.inner_text()
     assert re.search(r'Version \d+\.\d+\.\d+',help_table.locator('..').inner_text()) is None
     help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
     assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
@@ -373,6 +376,11 @@ with sync_playwright() as p:
         load()
         assert ev("()=>matchMedia('(pointer:coarse)').matches")
         assert ev('T.start(null)')
+        menu_btn=page.locator('#bSet').bounding_box()
+        search=page.locator('#bSearch' if w<760 else '#top label[for="q"]').bounding_box()
+        sync=page.locator('#syncMark').bounding_box()
+        assert abs(menu_btn['x']-16)<=1 and menu_btn['width']==44 and menu_btn['height']==44,(w,menu_btn)
+        assert search['x']>=menu_btn['x']+menu_btn['width']+7 and sync['x']>=search['x']+search['width'],(w,menu_btn,search,sync)
         assert page.locator('#qin').evaluate("e=>getComputedStyle(e).fontSize")==expected
         assert page.locator('#q').evaluate("e=>getComputedStyle(e).fontSize")==expected
         f=ev('T.outlineCopyFixture()')
