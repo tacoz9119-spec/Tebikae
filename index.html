@@ -368,7 +368,6 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .rows{flex:1;min-height:0;overflow-y:auto;margin-top:10px}
 .row{position:relative;display:flex;align-items:center;border-radius:5px;background:var(--surface)}
 .rin{position:relative;z-index:1;flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:inherit;border-radius:inherit;touch-action:pan-y}
-.row+.row::before{content:"";position:absolute;z-index:2;top:0;left:10px;right:10px;height:1px;background:var(--sep)}
 .swbg{position:absolute;inset:0;z-index:0;display:none;align-items:center;justify-content:space-between;padding:0 18px;border-radius:inherit;color:var(--on);font-size:14px;font-weight:var(--te-emphasis)}
 .swbg span{display:inline-flex;align-items:center;gap:6px}
 .row.sw{overflow:hidden}
@@ -379,7 +378,6 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .row.sw:not(.arm) .swbg{opacity:.55}
 .row.sw .rin{box-shadow:0 0 0 1px var(--sep)}
 .row.on{background:var(--weak)}
-.row.on::before,.row.on+.row::before{display:none}
 .rmain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:var(--rowh);padding:0 10px;border:0;background:transparent;color:var(--fg);text-align:left}
 .rt{flex:1;min-width:0;font-size:calc(var(--rowf) + var(--dfs));line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt.none{color:var(--muted)}
@@ -388,7 +386,6 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .rtw{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 0}
 .ex{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .row.dragging{z-index:3;background:var(--surface);border-radius:5px;box-shadow:0 8px 22px var(--shadow)}
-.row.dragging::before,.row.dragging+.row::before{display:none}
 .row[data-reorder] .rmain{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .row.dragging .rmain{cursor:grabbing}
 .row.shift{transition:transform .16s ease}
@@ -618,7 +615,6 @@ body.nosel{-webkit-user-select:none;user-select:none}
   .rows .row{border-radius:0}
   .rows .row:first-child{border-top-left-radius:13px;border-top-right-radius:13px}
   .rows .row:last-child{border-bottom-left-radius:13px;border-bottom-right-radius:13px}
-  .rows .row+.row::before{left:16px;right:0}
   .rmain{padding:0 14px 0 16px}
   .app[data-view="list"] #memoCol{display:none}
   .app[data-view="memo"] #listCol,.app[data-view="memo"] #top{display:none}
@@ -1010,9 +1006,8 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .tab.on{background:var(--sel);color:var(--selfg);border-bottom:0}
 .tab.on .n{color:var(--selmut)}
 
-/* メモの一覧：枠をなくし、行のあいだにごく薄い線。選んでいる行は濃い灰色の地 */
+/* メモの一覧：行間の水平線は設けず、選択行は背景色で示す */
 .row{background:var(--bg)}
-.row+.row::before{left:0;right:0;background:var(--hair)}
 .row.on{background:var(--sel);border-radius:4px}
 .row.on .rmain,.row.on .rt{color:var(--selfg)}
 .row.on .ex,.row.on .rbtn,.row.on .rsub{color:var(--selmut)}
@@ -1038,7 +1033,6 @@ body.nosel{-webkit-user-select:none;user-select:none}
   .rows .grp{background:transparent;border:0;border-radius:0}
   .rows .row,.rows .row:first-child,.rows .row:last-child{border-radius:0}
   .rows .row.on{border-radius:4px}
-  .rows .row+.row::before{left:0;right:0}
   .qform,.qform.joined{background:var(--sunken);border:0;border-radius:5px;box-sizing:border-box}
   #rows.qjoin .grp{border:0}
 }
@@ -1572,7 +1566,7 @@ function createWritingSettingsMenu(o){
 /* Panel header rhythm; count columns keep their existing right alignment. */
 :root :is(#side,#listCol) .ph{height:var(--wu-list-heading-height);flex-shrink:0;align-items:baseline;gap:var(--wu-panel-gap);line-height:1.5;padding-top:12px;padding-bottom:var(--wu-list-heading-bottom)}
 :root #top .search{height:var(--wu-search-height)}
-:root .row+.row::before,:root #side .archlink::before{background:var(--wu-hair)}
+:root #side .archlink::before{background:var(--wu-hair)}
 @media(min-width:760px) and (pointer:fine){:root{--rowh:var(--wu-list-row-desktop)}}
 
 /* Approved Kousei palette and typography: 14 / 16 / 18 px, W3 / W4.
@@ -1610,9 +1604,9 @@ function createWritingSettingsMenu(o){
 :root[lang] :is(#side .si,#side .archlink){font-size:16px;font-weight:var(--te-regular)}
 :root[lang] .tab{font-size:14px;font-weight:var(--te-regular)}
 :root[lang] .tab.on{font-weight:var(--te-emphasis)}
-:root[lang] .rt{font-size:16px;font-weight:var(--te-emphasis)}
+:root[lang] .rt{font-size:16px;font-weight:var(--te-regular)}
 :root[lang] .rt.none{font-weight:var(--te-regular)}
-:root[lang] .row.on .rt:not(.none){font-weight:var(--te-emphasis)}
+:root[lang] .row.on .rt:not(.none){font-weight:var(--te-regular)}
 :root[lang] :is(.qform input,.qform input:focus){font-size:16px;font-weight:var(--te-regular)}
 :root[lang] :is(.mt,.mtv){font-size:18px;font-weight:var(--te-emphasis)}
 :root[lang] :is(.mb,.mbv,.tx){font-size:16px;font-weight:var(--te-regular);color:var(--fg)}
@@ -1758,7 +1752,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.33';
+var VERSION='1.63.34';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
