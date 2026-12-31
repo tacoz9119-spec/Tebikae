@@ -145,6 +145,8 @@ with sync_playwright() as p:
     for st in list_styles:
         assert st['normal'][:3]==['16px','300','none'] and st['selected'][:3]==['16px','300','none'],st
         assert st['normal'][3]!=st['selected'][3] and st['heading']=='1px',st
+    rhythm=ev("""()=>{const measure=(sel,parent)=>{const e=document.querySelector(sel),a=e.cloneNode(true),b=e.cloneNode(true);e.parentElement.insertBefore(a,e);e.parentElement.insertBefore(b,e);try{const x=(parent?a.querySelector(parent):a).getBoundingClientRect(),y=(parent?b.querySelector(parent):b).getBoundingClientRect();return [x.height,y.top-x.top]}finally{a.remove();b.remove()}};return [measure('#side .si:not(.archlink)'),measure('#rows .row','.rmain')] }""")
+    assert all(abs(n-36)<1 for row in rhythm for n in row),rhythm
     assert ev("getComputedStyle(document.body).backgroundColor")=='rgb(248, 248, 248)'
     assert ev("getComputedStyle(document.querySelector('#top')).backgroundColor")=='rgb(248, 248, 248)'
     first=page.locator('#t-'+f['ids'][0]);last=page.locator('#t-'+f['ids'][2])

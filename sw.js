@@ -2,7 +2,7 @@
    起動時はオンラインなら最新版を取得し、取得できないときだけ端末の保存済み画面を使う。
    ファイルを更新したら、下の CACHE の番号を1つ増やすと、確実に入れ替わる。
    同じアドレス（github.io）のほかのアプリ（Kousei・Hongaki・Bunpitu）の保存分を消さないよう、名前が「tebikae-」で始まるものだけを扱う。 */
-const CACHE='tebikae-v99';
+const CACHE='tebikae-v100';
 const FONTS='tebikae-fonts';
 const FILES=['./','index.html','firebase-config.js','firebase.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','favicon-16.png','favicon-32.png','favicon-48.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())); });
