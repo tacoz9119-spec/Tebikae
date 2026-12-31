@@ -136,9 +136,15 @@ with sync_playwright() as p:
     f=ev('T.outlineCopyFixture()')
     def typography(sel):
         return page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
-    for sel,expected in [('#side .ph b',['16px','400']),('#side .ph .n',['14px','300']),('#side .si',['16px','300']),('.row .rt',['16px','400']),('#qin',['16px','300']),('#q',['14px','300']),('#mt',['18px','400']),('#mb',['16px','300']),('#outline .tx',['16px','300']),('.mdate',['14px','300'])]:
+    for sel,expected in [('#side .ph b',['16px','400']),('#side .ph .n',['14px','300']),('#side .si',['16px','300']),('.row .rt',['16px','300']),('#qin',['16px','300']),('#q',['14px','300']),('#mt',['18px','400']),('#mb',['16px','300']),('#outline .tx',['16px','300']),('.mdate',['14px','300'])]:
         actual=typography(sel)
         assert actual[:2]==expected and 'Writing Hiragino Sans' in actual[2],(sel,actual)
+    # Use two adjacent real list row clones to verify the normal/selected styles
+    # without changing any memo data, ordering, or selection state in the app.
+    list_styles=ev("""()=>{const row=document.querySelector('#rows .row'),a=row.cloneNode(true),b=row.cloneNode(true),r=document.documentElement,old=r.getAttribute('data-theme');a.classList.remove('on');b.classList.add('on');row.parentElement.append(a,b);try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const properties=e=>{const c=getComputedStyle(e.querySelector('.rt'));return [c.fontSize,c.fontWeight,getComputedStyle(e,'::before').content,getComputedStyle(e).backgroundColor]};const heading=getComputedStyle(document.querySelector('#listCol .ph'));return {normal:properties(a),selected:properties(b),heading:heading.borderBottomWidth}})}finally{a.remove();b.remove();if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}""")
+    for st in list_styles:
+        assert st['normal'][:3]==['16px','300','none'] and st['selected'][:3]==['16px','300','none'],st
+        assert st['normal'][3]!=st['selected'][3] and st['heading']=='1px',st
     assert ev("getComputedStyle(document.body).backgroundColor")=='rgb(248, 248, 248)'
     assert ev("getComputedStyle(document.querySelector('#top')).backgroundColor")=='rgb(248, 248, 248)'
     first=page.locator('#t-'+f['ids'][0]);last=page.locator('#t-'+f['ids'][2])
