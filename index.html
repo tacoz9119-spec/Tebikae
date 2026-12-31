@@ -1602,6 +1602,9 @@ function createWritingSettingsMenu(o){
 :root[lang] :is(#side,#listCol) .ph{font-size:16px;font-weight:var(--te-emphasis)}
 :root[lang] :is(.ph .n,.si .n,.tab .n,.ex,.mdate,.rsub,.status,.hidebar,.keys,.memo-image .missing,.tog,.sheet .foot,.arow .ap,.vrow .vm,.li .r,.pick button .n){font-size:14px;font-weight:var(--te-regular)}
 :root[lang] :is(#side .si,#side .archlink){font-size:16px;font-weight:var(--te-regular)}
+/* Category and memo rows share the same one-line pitch; archive remains a separate group. */
+:root[lang] #side{gap:0}
+:root[lang] #side .si{box-sizing:border-box;min-height:var(--rowh);padding-block:0}
 :root[lang] .tab{font-size:14px;font-weight:var(--te-regular)}
 :root[lang] .tab.on{font-weight:var(--te-emphasis)}
 :root[lang] .rt{font-size:16px;font-weight:var(--te-regular)}
@@ -1611,7 +1614,7 @@ function createWritingSettingsMenu(o){
 :root[lang] :is(.mt,.mtv){font-size:18px;font-weight:var(--te-emphasis)}
 :root[lang] :is(.mb,.mbv,.tx){font-size:16px;font-weight:var(--te-regular);color:var(--fg)}
 :root[lang] .row2.done .tx{color:var(--muted)}
-:root[lang] .tx{font-synthesis:style}
+:root[lang] .tx{font-synthesis:style;padding-block:max(0px,calc((var(--rh) - 16px * 1.5) / 2))}
 :root[lang] .tx :is(b,strong){font-weight:700}
 :root[lang] .tx :is(i,em){font-style:italic}
 :root[lang] :is(#top,#sbar) .search input{font-size:14px;font-weight:var(--te-regular)}
@@ -1752,7 +1755,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.34';
+var VERSION='1.63.35';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
