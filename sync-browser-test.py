@@ -128,12 +128,19 @@ with sync_playwright() as p:
     # Actual toolbar and nested menu, using the production click path.
     # Pane boundaries match Tebikae; the toolbar keeps its original color.
     colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#listCol'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':null;const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.tsep';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
-    assert colors==[{'hair': '#E6E9E9', 'pane': ['rgb(230, 233, 233)', 'rgb(230, 233, 233)'], 'toolbar': 'rgb(205, 210, 211)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
+    assert colors==[{'hair': '#E1E1E1', 'pane': ['rgb(225, 225, 225)', 'rgb(225, 225, 225)'], 'toolbar': 'rgb(213, 213, 213)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
     # The quick-entry region is visually distinct, in both themes; text entry is unchanged.
     quick=ev("""()=>{const r=document.documentElement,old=r.getAttribute('data-theme'),q=document.querySelector('#qform'),i=document.querySelector('#qin');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const c=getComputedStyle(q);return {bg:c.backgroundColor,radius:c.borderRadius,border:c.borderBottomWidth,placeholder:getComputedStyle(i,'::placeholder').color,color:getComputedStyle(i).color}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}""")
-    assert quick==[{'bg':'rgb(236, 238, 238)','radius':'5px','border':'0px','placeholder':'rgb(99, 108, 109)','color':'rgb(29, 34, 36)'},{'bg':'rgb(38, 44, 46)','radius':'5px','border':'0px','placeholder':'rgb(146, 157, 159)','color':'rgb(231, 228, 221)'}],quick
+    assert quick==[{'bg':'rgb(240, 240, 240)','radius':'5px','border':'0px','placeholder':'rgb(99, 108, 109)','color':'rgb(29, 34, 36)'},{'bg':'rgb(38, 44, 46)','radius':'5px','border':'0px','placeholder':'rgb(146, 157, 159)','color':'rgb(231, 228, 221)'}],quick
     # Direct mouse selection across real independent outline editors.
     f=ev('T.outlineCopyFixture()')
+    def typography(sel):
+        return page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
+    for sel,expected in [('#side .ph b',['16px','400']),('#side .ph .n',['14px','300']),('#side .si',['16px','300']),('.row .rt',['16px','400']),('#qin',['16px','300']),('#q',['14px','300']),('#mt',['18px','400']),('#mb',['16px','300']),('#outline .tx',['16px','300']),('.mdate',['14px','300'])]:
+        actual=typography(sel)
+        assert actual[:2]==expected and 'Writing Hiragino Sans' in actual[2],(sel,actual)
+    assert ev("getComputedStyle(document.body).backgroundColor")=='rgb(248, 248, 248)'
+    assert ev("getComputedStyle(document.querySelector('#top')).backgroundColor")=='rgb(248, 248, 248)'
     first=page.locator('#t-'+f['ids'][0]);last=page.locator('#t-'+f['ids'][2])
     first.scroll_into_view_if_needed()
     a=first.bounding_box();b=last.bounding_box()
@@ -170,6 +177,8 @@ with sync_playwright() as p:
     assert menu.locator('.wsm-label').all_text_contents()==['カテゴリの編集', '配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
     assert menu.locator('.wsm-separator:visible').count()>0
     assert menu.locator('.wsm-separator:visible').evaluate_all("""es=>{const p=document.createElement('span');p.style.color='var(--wu-hair)';document.body.append(p);const color=getComputedStyle(p).color;p.remove();return es.every(e=>{const c=getComputedStyle(e);return c.height==='1px'&&c.backgroundColor===color})}""")
+    assert typography('.wsm-label')[:2]==['14px','300']
+    assert typography('.wsm-version')[:2]==['14px','300']
     assert menu.locator('.wsm-version').inner_text()==version_label
     assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
     # Pointer-opened settings never draws a focus rectangle; keyboard navigation still does.
@@ -210,7 +219,8 @@ with sync_playwright() as p:
     assert '左上のメニューの「バックアップ」からJSON形式' in help_table.inner_text()
     assert re.search(r'Version \d+\.\d+\.\d+',help_table.locator('..').inner_text()) is None
     help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
-    assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
+    assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(225, 225, 225)','rgb(44, 51, 53)'),help_style
+    assert help_table.locator('td').first.evaluate("e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]")==['16px','300']
     assert not menu.is_visible()
     size=page.viewport_size
     # Tablet landscape, tablet portrait, and phone: adapt to available width,
@@ -381,9 +391,13 @@ with sync_playwright() as p:
         sync=page.locator('#syncMark').bounding_box()
         assert abs(menu_btn['x']-16)<=1 and menu_btn['width']==44 and menu_btn['height']==44,(w,menu_btn)
         assert search['x']>=menu_btn['x']+menu_btn['width']+7 and sync['x']>=search['x']+search['width'],(w,menu_btn,search,sync)
-        assert page.locator('#qin').evaluate("e=>getComputedStyle(e).fontSize")==expected
+        assert page.locator('#qin').evaluate("e=>getComputedStyle(e).fontSize")=='16px'
         assert page.locator('#q').evaluate("e=>getComputedStyle(e).fontSize")==expected
         f=ev('T.outlineCopyFixture()')
+        assert typography('#mt')[:2]==['18px','400']
+        assert typography('#mb')[:2]==['16px','300']
+        assert typography('#outline .tx')[:2]==['16px','300']
+        assert ev("document.documentElement.scrollWidth<=innerWidth+1")
         page.get_by_role('button',name='メモの操作').tap()
         page.get_by_role('button',name='複数項目を選択').tap()
         page.locator('#t-'+f['ids'][0]).tap()

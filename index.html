@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tebikae</title>
-<meta name="theme-color" content="#F5F6F6">
+<meta name="theme-color" content="#F8F8F8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tebikae">
@@ -309,11 +309,11 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .ib:hover{background:var(--sunken);color:var(--fg)}
 .ib:disabled{opacity:.3;cursor:default;background:transparent}
 @media (max-width:759px),(pointer:coarse){.ib{width:44px;height:44px;border-radius:5px}}
-.btn{min-height:34px;padding:0 14px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:13px;white-space:nowrap}
+.btn{min-height:34px;padding:0 14px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:14px;white-space:nowrap}
 .btn:hover{border-color:var(--fg)}
-.btn.pri{background:var(--fg);border-color:var(--fg);color:var(--on);font-weight:500}
+.btn.pri{background:var(--fg);border-color:var(--fg);color:var(--on);font-weight:var(--te-emphasis)}
 .btn:disabled{opacity:.4;cursor:default}
-@media (pointer:coarse){.btn{min-height:44px;font-size:15px}}
+@media (pointer:coarse){.btn{min-height:44px;font-size:16px}}
 
 /* 上の帯 */
 #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;flex:none;display:flex;align-items:center;gap:10px;background:var(--bg);border-bottom:1px solid var(--line);
@@ -322,36 +322,36 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .search{display:flex;align-items:center;gap:8px;width:280px;height:34px;padding:0 10px;border-radius:5px;background:var(--sunken);color:var(--muted)}
 .search input{flex:1;min-width:0;border:0;background:transparent;font-size:14px;color:var(--fg);outline:none}
 .search input::placeholder{color:var(--muted);opacity:1}
-.status{font-size:12px;color:var(--muted);white-space:nowrap}
+.status{font-size:14px;color:var(--muted);white-space:nowrap}
 .status.bad{color:var(--danger)}
 #bSearch{display:none}
 
 #main{flex:1;min-height:0;display:flex;gap:20px;padding-block:22px;padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
 .pn{background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .ph{display:flex;align-items:baseline;gap:8px;height:43px;padding:12px 2px 8px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px}
-.ph .n{margin-left:auto;font-size:12px;color:var(--muted)}
+.ph .n{margin-left:auto;font-size:14px;color:var(--muted)}
 
 /* カテゴリ（横の広い画面の左の列） */
 #side{width:210px;flex:none;align-self:flex-start;max-height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding:0 10px 10px}
 .si{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:5px 10px;border:0;border-radius:5px;background:transparent;color:var(--fg2);font-size:14px;text-align:left}
-.si .n{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.si .n{margin-left:auto;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .si:hover{background:var(--sunken)}
-.si.on{background:var(--weak);color:var(--fg);font-weight:700}
-.si.on .n{font-weight:400}
+.si.on{background:var(--weak);color:var(--fg);font-weight:var(--te-emphasis)}
+.si.on .n{font-weight:var(--te-regular)}
 .si span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dash{min-height:32px;margin-top:8px;border:1.5px dashed var(--line2);border-radius:5px;background:transparent;color:var(--fg);font-size:13px;font-weight:500}
+.dash{min-height:32px;margin-top:8px;border:1.5px dashed var(--line2);border-radius:5px;background:transparent;color:var(--fg);font-size:14px;font-weight:var(--te-emphasis)}
 .dash:hover{border-color:var(--fg)}
-.archlink{display:flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;padding:10px 8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--muted);font-size:13px;text-align:left}
-.archlink.on{color:var(--fg);font-weight:700}
-@media (pointer:coarse){.si{min-height:42px;font-size:15px}.dash{min-height:40px}.archlink{min-height:40px}}
+.archlink{display:flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;padding:10px 8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;text-align:left}
+.archlink.on{color:var(--fg);font-weight:var(--te-emphasis)}
+@media (pointer:coarse){.si{min-height:42px;font-size:16px}.dash{min-height:40px}.archlink{min-height:40px}}
 
 /* メモの一覧 */
 #listCol{width:360px;flex:none;display:flex;flex-direction:column;padding:0 10px 10px;overflow:hidden}
 .tabs{display:none;flex:none;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:42px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--fg2);font-size:14px;white-space:nowrap}
-.tab.on{color:var(--fg);font-weight:700;border-bottom-color:var(--fg)}
-.tab .n{font-size:11px;font-weight:400;color:var(--muted)}
+.tab.on{color:var(--fg);font-weight:var(--te-emphasis);border-bottom-color:var(--fg)}
+.tab .n{font-size:14px;font-weight:var(--te-regular);color:var(--muted)}
 .lhead{position:relative;padding-left:14px;margin-bottom:10px}
 .lhead::before{content:"";position:absolute;left:2px;top:15px;width:4px;height:16px;border-radius:2px;background:var(--mark)}
 .lhead b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -369,7 +369,7 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .row{position:relative;display:flex;align-items:center;border-radius:5px;background:var(--surface)}
 .rin{position:relative;z-index:1;flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:inherit;border-radius:inherit;touch-action:pan-y}
 .row+.row::before{content:"";position:absolute;z-index:2;top:0;left:10px;right:10px;height:1px;background:var(--sep)}
-.swbg{position:absolute;inset:0;z-index:0;display:none;align-items:center;justify-content:space-between;padding:0 18px;border-radius:inherit;color:var(--on);font-size:14px;font-weight:700}
+.swbg{position:absolute;inset:0;z-index:0;display:none;align-items:center;justify-content:space-between;padding:0 18px;border-radius:inherit;color:var(--on);font-size:14px;font-weight:var(--te-emphasis)}
 .swbg span{display:inline-flex;align-items:center;gap:6px}
 .row.sw{overflow:hidden}
 .row.sw .swbg{display:flex}
@@ -383,56 +383,56 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .rmain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:var(--rowh);padding:0 10px;border:0;background:transparent;color:var(--fg);text-align:left}
 .rt{flex:1;min-width:0;font-size:calc(var(--rowf) + var(--dfs));line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt.none{color:var(--muted)}
-.row.on .rt{font-weight:500}
-.rsub{display:block;font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.on .rt{font-weight:var(--te-emphasis)}
+.rsub{display:block;font-size:14px;line-height:1.5;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rtw{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 0}
-.ex{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ex{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .row.dragging{z-index:3;background:var(--surface);border-radius:5px;box-shadow:0 8px 22px var(--shadow)}
 .row.dragging::before,.row.dragging+.row::before{display:none}
 .row[data-reorder] .rmain{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .row.dragging .rmain{cursor:grabbing}
 .row.shift{transition:transform .16s ease}
-.rbtn{flex:none;margin-right:6px;min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:12.5px}
+.rbtn{flex:none;margin-right:6px;min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:14px}
 .rbtn:hover{border-color:var(--fg)}
-.empty{margin:0;padding:24px 10px;font-size:13px;line-height:1.7;color:var(--muted);text-align:center}
-@media (pointer:coarse){.rbtn{min-height:36px;font-size:13px}}
+.empty{margin:0;padding:24px 10px;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
+@media (pointer:coarse){.rbtn{min-height:36px;font-size:14px}}
 
 /* 開いたメモ */
 #memoCol{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 .mhead{flex:none;display:flex;align-items:center;gap:6px;min-height:50px;margin:0 14px 0 24px;border-bottom:1px solid var(--line)}
-.back{display:none;align-items:center;gap:2px;min-height:44px;max-width:45%;margin-left:-6px;padding:0 8px 0 0;border:0;background:transparent;color:var(--fg);font-size:15px}
+.back{display:none;align-items:center;gap:2px;min-height:44px;max-width:45%;margin-left:-6px;padding:0 8px 0 0;border:0;background:transparent;color:var(--fg);font-size:16px}
 .back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip{display:inline-flex;align-items:center;gap:4px;height:28px;max-width:180px;padding:0 6px 0 9px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:12.5px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:28px;max-width:180px;padding:0 6px 0 9px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:14px}
 .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mdate{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mdate{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wtools{flex:none;display:flex;align-items:center;gap:8px;padding:12px 24px 0}
 .tb{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface)}
-.tb button{min-width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;border:0;border-left:1px solid var(--line);background:transparent;color:var(--fg);font-size:13px}
+.tb button{min-width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;border:0;border-left:1px solid var(--line);background:transparent;color:var(--fg);font-size:14px}
 .tb button:first-child{border-left:0}
 .tb button:hover{background:var(--sunken)}
-.g-b{font-weight:700}.g-i{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-size:15px}.g-s{text-decoration:line-through}
+.g-b{font-weight:var(--te-emphasis)}.g-i{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-size:16px}.g-s{text-decoration:line-through}
 .mscroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:8px solid transparent;padding:10px 28px 200px}
 .mcol{position:relative;max-width:720px}
-.abanner{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;border-radius:5px;background:var(--sunken);font-size:13px;color:var(--fg2)}
+.abanner{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;border-radius:5px;background:var(--sunken);font-size:14px;color:var(--fg2)}
 .mt,.mb{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;resize:none;overflow:hidden;outline:none;caret-color:var(--caret)}
-.mt{font-size:calc(var(--ts) + var(--dfs));font-weight:600;line-height:1.45;color:var(--fg)}
+.mt{font-size:calc(var(--ts) + var(--dfs));font-weight:var(--te-emphasis);line-height:1.45;color:var(--fg)}
 .mb{font-size:calc(var(--fs) - 1px + var(--dfs));line-height:1.75;color:var(--fg2)}
 .lwrap{position:relative}
 .lwb{margin-top:6px}
 .lwb.quiet{display:none}
 .lview{position:absolute;inset:0;white-space:pre-wrap;overflow-wrap:break-word;cursor:text}
 .lview[hidden]{display:none}
-.mtv{font-size:calc(var(--ts) + var(--dfs));font-weight:600;line-height:1.45;color:var(--fg)}
+.mtv{font-size:calc(var(--ts) + var(--dfs));font-weight:var(--te-emphasis);line-height:1.45;color:var(--fg)}
 .mbv{font-size:calc(var(--fs) - 1px + var(--dfs));line-height:1.75;color:var(--fg2)}
 .lwrap.on textarea{color:transparent}
 .lview a,.tx a{color:var(--wu-link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
 .tx.lk{cursor:text}
 .row2.done .tx a{color:var(--muted)}
 .mt::placeholder,.mb::placeholder{color:var(--muted);opacity:1}
-.expand{display:flex;align-items:center;justify-content:center;gap:8px;min-width:200px;min-height:44px;margin-top:22px;padding:0 20px;border:1.5px dashed var(--line2);border-radius:5px;background:transparent;color:var(--fg);font-size:14px;font-weight:500}
+.expand{display:flex;align-items:center;justify-content:center;gap:8px;min-width:200px;min-height:44px;margin-top:22px;padding:0 20px;border:1.5px dashed var(--line2);border-radius:5px;background:transparent;color:var(--fg);font-size:14px;font-weight:var(--te-emphasis)}
 .expand:hover{border-color:var(--fg)}
-.hidebar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
-.lnk{min-height:30px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--fg);font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
+.hidebar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:10px 0 0;font-size:14px;color:var(--muted)}
+.lnk{min-height:30px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--fg);font-size:14px;text-decoration:underline;text-underline-offset:2px}
 .outline{margin:12px 0 0 -6px}
 /* Multi-item outline selection is visible only during copying. */
 .outline.copy-mode .row2.copy-selected{background:var(--sel);color:var(--selfg)}
@@ -440,7 +440,7 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .outline.copy-mode :is(.bul,.tog){cursor:default;touch-action:pan-y}
 .outline:focus{outline:none}
 .mhead.outline-copy-mode>:not(#outlineCopyBar){display:none}
-.outline-copy-bar{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0 4px;color:var(--muted);font-size:13px}
+.outline-copy-bar{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0 4px;color:var(--muted);font-size:14px}
 .outline-copy-bar .copy-status{flex:1;min-width:0}
 .outline-copy-bar button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;min-height:32px;padding:0 8px;border-radius:4px;cursor:pointer}
 .outline-copy-bar button:hover{background:var(--hov)}
@@ -451,19 +451,19 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .memo-images[hidden]{display:none}
 .memo-image{display:block;width:100%;border:0;background:transparent;padding:0;text-align:left;color:var(--fg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .memo-image img{display:block;width:auto;max-width:100%;height:auto;max-height:min(70vh,640px);object-fit:contain;pointer-events:none}
-.memo-image .missing{display:block;color:var(--muted);font-size:13px;padding:12px 0}
+.memo-image .missing{display:block;color:var(--muted);font-size:14px;padding:12px 0}
 .memo-images.list-sorting .memo-image{transition:transform .15s ease}
 .memo-images .memo-image.list-dragging{cursor:grabbing;transition:none;position:relative;z-index:2;background:var(--surface);border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.12),0 8px 20px rgba(0,0,0,.14)}
 .memo-image-viewer img{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:0 auto}
 .memo-image-viewer .lst{margin-top:12px}
 
-.architems{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-top:20px;padding:0 10px 0 6px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:13px}
+.architems{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-top:20px;padding:0 10px 0 6px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:14px}
 .architems:hover{background:var(--sunken)}
 .mempty{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;font-size:14px;line-height:1.8;color:var(--muted);text-align:center}
 .keys{display:none}
 @media (min-width:760px) and (pointer:fine){
-  .keys{flex:none;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 24px;padding:10px 0 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
-  .keys b{font-weight:500;color:var(--fg2);margin-right:5px}
+  .keys{flex:none;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 24px;padding:10px 0 12px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+  .keys b{font-weight:var(--te-emphasis);color:var(--fg2);margin-right:5px}
 }
 
 /* 項目 */
@@ -478,7 +478,7 @@ textarea:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outli
 .tx b{font-weight:700}
 .row2.done .tx{text-decoration:line-through;text-decoration-color:var(--muted);color:var(--muted)}
 .row2.done .dot{background:var(--muted)}
-.tog{flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;height:var(--rh);min-width:var(--rh);padding:0 6px;border:0;background:transparent;color:var(--muted);font-size:13px}
+.tog{flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;height:var(--rh);min-width:var(--rh);padding:0 6px;border:0;background:transparent;color:var(--muted);font-size:14px}
 .kids{margin-left:calc(6px + var(--bw) / 2 - .5px);padding-left:4px;border-left:1px solid var(--line)}
 @media (max-width:759px){.kids{padding-left:0}}
 .item.dragsrc{opacity:.35}
@@ -501,20 +501,20 @@ body.nosel{-webkit-user-select:none;user-select:none}
   padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .sheet{width:100%;max-width:460px;max-height:min(100%, calc(100vh - 64px));overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:8px;background:var(--surface);color:var(--fg);box-shadow:0 18px 48px var(--shadow)}
 .sheet:focus{outline:none}
-.sheet h2{margin:0;font-size:17px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
-.sheet h3{margin:8px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--fg2)}
-.sheet p{margin:0;font-size:13px;line-height:1.7;color:var(--fg2)}
-.sb{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--fg);font-size:15px;text-align:left}
+.sheet h2{margin:0;font-size:16px;font-weight:var(--te-emphasis);line-height:1.45;overflow-wrap:anywhere}
+.sheet h3{margin:8px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:14px;font-weight:var(--te-emphasis);color:var(--fg2)}
+.sheet p{margin:0;font-size:14px;line-height:1.7;color:var(--fg2)}
+.sb{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--fg);font-size:16px;text-align:left}
 .sb:hover{border-color:var(--fg)}
 .sb.dan{color:var(--danger)}
-.sb .n{margin-left:auto;font-size:13px;color:var(--muted)}
+.sb .n{margin-left:auto;font-size:14px;color:var(--muted)}
 .btnrow{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:4px}
 .seg{display:inline-flex;flex-wrap:wrap;gap:6px}
-.seg button{min-height:34px;padding:0 14px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:13px}
-.seg button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--on);font-weight:500}
+.seg button{min-height:34px;padding:0 14px;border:1px solid var(--line2);border-radius:4px;background:var(--surface);color:var(--fg);font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--on);font-weight:var(--te-emphasis)}
 .pick{display:flex;flex-direction:column}
 .pick button{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 4px;border:0;border-bottom:1px solid var(--sep);background:transparent;color:var(--fg);font-size:16px;text-align:left}
-.pick button .n{margin-left:auto;font-size:13px;color:var(--muted)}
+.pick button .n{margin-left:auto;font-size:14px;color:var(--muted)}
 .newcat{display:flex;gap:8px;margin-top:6px}
 .newcat input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--fg);font-size:16px}
 .newcat input:focus{border-color:var(--fg);outline:none}
@@ -529,56 +529,56 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .arow{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:5px;cursor:pointer}
 .arow:has(input:checked){border-color:var(--fg);background:var(--weak)}
 .arow input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--fg)}
-.arow .at{display:block;font-size:15px;font-weight:500;line-height:1.5;overflow-wrap:anywhere}
-.arow .ap{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.arow .at{display:block;font-size:16px;font-weight:var(--te-emphasis);line-height:1.5;overflow-wrap:anywhere}
+.arow .ap{display:block;margin-top:2px;font-size:14px;color:var(--muted)}
 .copybox{width:100%;min-height:180px;padding:10px 12px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);font-size:14px;line-height:1.7}
 .sync{display:flex;flex-direction:column;gap:8px}
-.sync .who{color:var(--fg);font-weight:500}
+.sync .who{color:var(--fg);font-weight:var(--te-emphasis)}
 .sync .syer{color:var(--danger)}
 .sync .btn{align-self:flex-start}
 .sform{display:flex;flex-direction:column;gap:8px}
 .sform input{height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--fg);font-size:16px}
 .sform input:focus{border-color:var(--fg);outline:none}
 .sform .btn{align-self:stretch}
-.linkish{align-self:flex-start;padding:4px 0;border:0;background:none;color:var(--mark);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.linkish{align-self:flex-start;padding:4px 0;border:0;background:none;color:var(--mark);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .vlist{display:flex;flex-direction:column;gap:6px}
 .vrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:9px 12px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--fg);text-align:left}
 .vrow:hover,.vrow.on{border-color:var(--fg)}
-.vrow .vt{font-size:15px;font-weight:500}
-.vrow .vm{font-size:12px;color:var(--muted)}
-.vprev{max-height:40vh;overflow-y:auto;padding:10px 12px;border-radius:5px;background:var(--sunken);color:var(--fg);font-size:13.5px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.sheet .foot{font-size:12px;line-height:1.6;color:var(--muted)}
+.vrow .vt{font-size:16px;font-weight:var(--te-emphasis)}
+.vrow .vm{font-size:14px;color:var(--muted)}
+.vprev{max-height:40vh;overflow-y:auto;padding:10px 12px;border-radius:5px;background:var(--sunken);color:var(--fg);font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet .foot{font-size:14px;line-height:1.6;color:var(--muted)}
 .sheet .msg:empty{display:none}
-.msg{min-height:1.6em;font-size:13px;color:var(--fg2)}
+.msg{min-height:1.6em;font-size:14px;color:var(--fg2)}
 /* 設定（Hongakiのパネルと同じ寸法） */
 .sheet.panel{max-width:600px;gap:16px;padding:20px;border-radius:8px}
 .phead{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.sheet.panel h2{font-size:22px;font-weight:600}
+.sheet.panel h2{font-size:18px;font-weight:var(--te-emphasis)}
 .pgroup{display:flex;flex-direction:column;gap:8px}
-.sheet.panel h3{margin:0;padding:0;border:0;font-size:12px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.sheet.panel h3{margin:0;padding:0;border:0;font-size:14px;letter-spacing:.08em;color:var(--muted);font-weight:var(--te-emphasis)}
 .pbtns{display:flex;flex-wrap:wrap;gap:8px}
-.sheet .small,.sheet.panel .foot{margin:0;font-size:12px;line-height:1.6;color:var(--muted)}
-.sheet .small b{color:var(--fg);font-weight:500}
+.sheet .small,.sheet.panel .foot{margin:0;font-size:14px;line-height:1.6;color:var(--muted)}
+.sheet .small b{color:var(--fg);font-weight:var(--te-emphasis)}
 .sheet .small.syer{color:var(--danger)}
-.sheet.panel .btn,.sheet.panel .seg button{min-height:30px;padding:0 10px;border-radius:4px;font-size:13px}
+.sheet.panel .btn,.sheet.panel .seg button{min-height:30px;padding:0 10px;border-radius:4px;font-size:14px}
 .sheet.panel .seg{gap:8px}
 .sheet.panel .seg button{min-width:64px}
 .sheet.panel .sform input{height:auto;padding:9px 10px;border-radius:4px;font-size:16px}
 .sheet.panel .sform .pbtns .btn{align-self:auto}
 /* Kousei 1.39 と同じ寸法（ボタン：高さ30px・文字13px・左右14px・角6px。文字の上下の位置は調整しない） */
-.sheet.panel .btn,.sheet.panel .seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 14px;border-radius:4px;font-size:13px}
+.sheet.panel .btn,.sheet.panel .seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 14px;border-radius:4px;font-size:14px}
 .sheet.panel .btn:disabled{opacity:.55}
 .sheet.panel .pgroup{gap:10px}
 .sheet.panel .pbtns{gap:10px}
 .sheet.panel .seg{gap:10px}
-.sheet.panel h3{font-size:13px;line-height:1.6;letter-spacing:0;color:var(--fg)}
-.sheet.panel .small,.sheet.panel .foot{font-size:13px}
+.sheet.panel h3{font-size:14px;line-height:1.6;letter-spacing:0;color:var(--fg)}
+.sheet.panel .small,.sheet.panel .foot{font-size:14px}
 .sheet.panel .small.who{font-size:14px;color:var(--fg2)}
 .sheet.panel .small.syer{font-size:14px}
 .sheet.panel .sform{align-items:flex-start;gap:10px}
-.sheet.panel .sform input{width:260px;max-width:100%;height:38px;padding:0 10px;border:1px solid var(--line2);border-radius:5px;font-size:15px}
+.sheet.panel .sform input{width:260px;max-width:100%;height:38px;padding:0 10px;border:1px solid var(--line2);border-radius:5px;font-size:16px}
 .sheet.panel .sform .pbtns{align-items:center}
-.sheet.panel .linkish{align-self:auto;padding:0;min-height:0;color:var(--fg);font-size:13px;line-height:1.6;text-underline-offset:auto}
+.sheet.panel .linkish{align-self:auto;padding:0;min-height:0;color:var(--fg);font-size:14px;line-height:1.6;text-underline-offset:auto}
 .ctx{position:fixed;z-index:55;min-width:200px;padding:5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--fg);box-shadow:0 6px 24px var(--shadow);display:flex;flex-direction:column}
 .ctx button{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 12px;border:0;border-radius:4px;background:transparent;color:inherit;font-size:14px;text-align:left;white-space:nowrap}
 .ctx button svg{flex:none;color:var(--muted)}
@@ -588,8 +588,8 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx button.dan:hover,.ctx button.dan:focus-visible{background:var(--danger);color:var(--on)}
 .ctx hr{width:calc(100% - 12px);margin:4px 6px;border:0;border-top:1px solid var(--line)}
 .row.ctxon{background:var(--weak)}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:auto;transform:translateX(-50%);z-index:10001;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;margin:0;padding:8px 12px;border:0;border-radius:6px;background:#303030;color:#fff;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;box-shadow:0 4px 14px #0003;overflow-wrap:anywhere;text-align:left;pointer-events:none}
-.toast button{flex:none;min-height:32px;height:auto;padding:0 4px;border:0;border-radius:4px;background:transparent;color:#fff;font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;text-decoration:underline;cursor:pointer;pointer-events:auto}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:auto;transform:translateX(-50%);z-index:10001;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;margin:0;padding:8px 12px;border:0;border-radius:6px;background:#303030;color:#fff;font:var(--te-regular) 14px/1.5 var(--wu-ui-font);box-shadow:0 4px 14px #0003;overflow-wrap:anywhere;text-align:left;pointer-events:none}
+.toast button{flex:none;min-height:32px;height:auto;padding:0 4px;border:0;border-radius:4px;background:transparent;color:#fff;font:var(--te-emphasis) 14px/1.5 var(--wu-ui-font);text-decoration:underline;cursor:pointer;pointer-events:auto}
 .toast button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
 
@@ -646,19 +646,19 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* ボタンの大きさは Kousei 1.39 とそろえる（Mac・iPad・iPhone 共通）
    文字のボタン：高さ30px・文字13px・左右14px・角6px。文字の上下の位置は調整しない
    アイコンだけのボタン：30px四方・角6px */
-.btn,.seg button,.sb,.rbtn,.expand,.dash{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 14px;border-radius:4px;font-size:13px;line-height:1.6}
+.btn,.seg button,.sb,.rbtn,.expand,.dash{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 14px;border-radius:4px;font-size:14px;line-height:1.6}
 .sb{justify-content:flex-start;gap:10px;width:auto;max-width:100%;align-self:flex-start;text-align:left}
-.sb .n{margin-left:4px;font-size:13px}
+.sb .n{margin-left:4px;font-size:14px}
 .rbtn{margin-right:6px}
 .expand{min-width:0;margin-top:22px;border-width:1px}
-.dash{margin-top:8px;border-width:1px;font-weight:400}
-.chip{height:auto;min-height:30px;padding:0 8px 2px 12px;border-radius:4px;font-size:13px}
+.dash{margin-top:8px;border-width:1px;font-weight:var(--te-regular)}
+.chip{height:auto;min-height:30px;padding:0 8px 2px 12px;border-radius:4px;font-size:14px}
 .ib{width:30px;height:30px;border-radius:4px}
 .tb{border-radius:4px}
 .tb button{height:30px;padding:0 8px 2px}
 .sform .btn{align-self:auto}
 /* 文字の欄も Kousei と同じ高さ38px・文字15px・角8px（iPhoneでは上の指定で16px） */
-.newcat input,.crow input{height:38px;padding:0 10px;border-radius:5px;font-size:15px}
+.newcat input,.crow input{height:38px;padding:0 10px;border-radius:5px;font-size:16px}
 .newcat{align-items:center}
 .newcat .go{display:inline-flex;width:38px;height:38px;flex:none;align-items:center;justify-content:center;padding:0;border:0;border-radius:5px;background:var(--fg);color:var(--on)}
 .newcat .go:focus-visible{outline:2px solid var(--caret);outline-offset:2px}
@@ -690,7 +690,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 /* 戻る・タブ・カテゴリの行・メニューの項目・1行の一覧の行 */
 .back{min-height:32px;font-size:14px}
 .tab{min-height:32px;font-size:14px}
-.tab .n{font-size:12px}
+.tab .n{font-size:14px}
 .si{min-height:32px;padding-top:0;padding-bottom:0;font-size:14px}
 .archlink{min-height:32px;padding:8px 8px 0;font-size:14px}
 .architems{min-height:32px;font-size:14px}
@@ -700,12 +700,12 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .ctx{border-radius:5px}
 .ctx button{min-height:32px;padding:0 12px;font-size:14px}
 .pick button{min-height:32px;padding:0 6px;border-radius:5px;font-size:14px}
-.pick button .n{font-size:12px}
+.pick button .n{font-size:14px}
 /* 切り替え（Hongaki の形：1pxの枠で囲み、区切り線でつなぐ。選んだものは墨色、文字は白・ふつうの太さ） */
 .seg,.sheet.panel .seg{display:inline-flex;flex-wrap:nowrap;align-self:flex-start;gap:0;height:32px;max-width:100%;border:1px solid var(--line2);border-radius:4px;overflow:hidden;background:var(--surface)}
-.seg button,.sheet.panel .seg button{height:100%;min-height:0;min-width:0;padding:0 13px;border:0;border-left:1px solid var(--line2);border-radius:0;background:transparent;font-size:14px;font-weight:400;white-space:nowrap}
+.seg button,.sheet.panel .seg button{height:100%;min-height:0;min-width:0;padding:0 13px;border:0;border-left:1px solid var(--line2);border-radius:0;background:transparent;font-size:14px;font-weight:var(--te-regular);white-space:nowrap}
 .seg button:first-child,.sheet.panel .seg button:first-child{border-left:0}
-.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:var(--fg);color:var(--on);font-weight:400}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:var(--fg);color:var(--on);font-weight:var(--te-regular)}
 .tb{height:32px;border-radius:4px}
 .tb button{height:100%;padding:0 13px}
 .tb button svg{width:16px;height:16px}
@@ -722,15 +722,15 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .arow .at{font-size:14px}
 .vrow .vt{font-size:14px}
 /* 文字 */
-.sheet h2,.sheet.panel h2{font-size:18px;font-weight:700;line-height:1.45}
-.sheet h3,.sheet.panel h3{font-size:14px;font-weight:700;color:var(--fg)}
+.sheet h2,.sheet.panel h2{font-size:18px;font-weight:var(--te-emphasis);line-height:1.45}
+.sheet h3,.sheet.panel h3{font-size:14px;font-weight:var(--te-emphasis);color:var(--fg)}
 .ph{font-size:14px}
-.sheet p,.sheet .small,.sheet.panel .small,.sheet.panel .small.who,.sheet.panel .small.syer,.sheet .msg,.empty,.mempty,.abanner{font-size:12px}
-.sheet .foot,.sheet.panel .foot{font-size:12px}
+.sheet p,.sheet .small,.sheet.panel .small,.sheet.panel .small.who,.sheet.panel .small.syer,.sheet .msg,.empty,.mempty,.abanner{font-size:14px}
+.sheet .foot,.sheet.panel .foot{font-size:14px}
 
 .vprev{font-size:14px}
-.keys{font-size:12px!important}
-.hidebar{font-size:12px}
+.keys{font-size:14px!important}
+.hidebar{font-size:14px}
 /* 角の丸み */
 .sheet,.sheet.panel{border-radius:8px}
 .vprev{border-radius:5px}
@@ -761,9 +761,9 @@ body.nosel{-webkit-user-select:none;user-select:none}
   textarea.mt,.lview.mtv{font-size:max(16px, calc(var(--ts) + var(--dfs)))!important}
   textarea.mb,.lview.mbv{font-size:max(16px, calc(var(--fs) + var(--dfs)))!important}
 }
-.btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.chip span,.tb button,.sb .n,.sheet .sb .n,.sheet.panel .btn,.sheet.panel .seg button,.sheet.panel .sb .n{font-size:13px}
-.linkish,.sheet.panel .linkish{font-size:12px}
-.tog{font-size:12px}
+.btn,.seg button,.sb,.rbtn,.expand,.dash,.chip,.chip span,.tb button,.sb .n,.sheet .sb .n,.sheet.panel .btn,.sheet.panel .seg button,.sheet.panel .sb .n{font-size:14px}
+.linkish,.sheet.panel .linkish{font-size:14px}
+.tog{font-size:14px}
 /* iPhone：メモを開いたときの見出しの帯も55（上の帯と同じ高さ）。中の部品は上下の真ん中 */
 @media (max-width:759px){ .mhead{min-height:55px} }
 /* カテゴリの名前のボタン（メモの列の見出し・iPhone の題名の上）はなくす。カテゴリを移すのは、一覧の行の「移す」・右クリック・「…」・つまみで左の列へ（1.31） */
@@ -778,16 +778,16 @@ body.nosel{-webkit-user-select:none;user-select:none}
    枠・背景・区切り線なし。文字14。選んでいないものは薄い色、選んだものは濃い色の太字で、下に文字と同じ色の2pxの線
    左右の余白12・項目の間隔0（文字と文字のあいだは24）。高さは32（押すものの決まり） */
 .seg,.sheet.panel .seg{display:inline-flex;flex-wrap:nowrap;align-self:flex-start;gap:0;height:32px;max-width:100%;border:0;border-radius:0;overflow:visible;background:transparent;margin-left:-12px}
-.seg button,.sheet.panel .seg button{height:32px;min-height:0;min-width:0;padding:0 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--fg2);font-size:14px;font-weight:400;white-space:nowrap}
+.seg button,.sheet.panel .seg button{height:32px;min-height:0;min-width:0;padding:0 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--fg2);font-size:14px;font-weight:var(--te-regular);white-space:nowrap}
 .seg button:first-child,.sheet.panel .seg button:first-child{border-left:0}
 .seg button:hover,.sheet.panel .seg button:hover{color:var(--fg)}
-.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:transparent;color:var(--fg);font-weight:700;border-bottom-color:var(--fg)}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:transparent;color:var(--fg);font-weight:var(--te-emphasis);border-bottom-color:var(--fg)}
 /* ===== 枠をなくしたボタン（1.33）：枠のない押すものとして文字14。押せる範囲（高さ32）はそのまま ===== */
 /* 一覧の行の「移す」「戻す」 */
 .rbtn{border:0;background:transparent;color:var(--fg2);font-size:14px}
 .rbtn:hover{color:var(--fg);border-color:transparent}
 /* ＋ カテゴリを追加：カテゴリの行と同じ左の位置に文字を置く */
-.dash{justify-content:flex-start;width:100%;padding:0 10px;border:0;border-radius:5px;background:transparent;color:var(--fg2);font-size:14px;font-weight:400}
+.dash{justify-content:flex-start;width:100%;padding:0 10px;border:0;border-radius:5px;background:transparent;color:var(--fg2);font-size:14px;font-weight:var(--te-regular)}
 .dash:hover{color:var(--fg);background:var(--sunken)}
 /* メモの中の「アウトライン」：文字の左端を本文の左端にそろえる */
 .expand{min-width:0;padding:0 12px;margin-left:-12px;border:0;background:transparent;color:var(--fg2);font-size:14px}
@@ -810,8 +810,8 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .wtools .tb button:hover{background:var(--weak)}
 .ftools button:active{background:var(--weak)}
 .wtools .tb button svg,.ftools button svg{width:16px;height:16px}
-.wtools .tb .g-b,.ftools .g-b{font-size:15px!important}
-.wtools .tb .g-s,.ftools .g-s{font-size:15px!important}
+.wtools .tb .g-b,.ftools .g-b{font-size:16px!important}
+.wtools .tb .g-s,.ftools .g-s{font-size:16px!important}
 .wtools .tb .g-i,.ftools .g-i{font-size:16px!important}
 .tsep{flex:0 0 1px;width:1px;height:20px;margin:0 3px;background:var(--line)}
 /* iPhone：文章の上に浮かぶので、帯に影を付けて見分けやすくする */
@@ -879,20 +879,20 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .newcat.addrow .go{margin:0}
 .pick.plist>button{display:flex;align-items:center;padding:0 4px 0 46px;font-size:calc(var(--rowf) + var(--dfs));text-align:left;color:var(--fg)}
 .pick.plist>button:hover{background:var(--sunken)}
-.pick.plist>button .n{flex:none;width:32px;margin-left:auto;text-align:center;font-size:12px}
+.pick.plist>button .n{flex:none;width:32px;margin-left:auto;text-align:center;font-size:14px}
 #mvnew,#mvnew:focus{height:var(--rowh);padding:0 4px;border:0;border-radius:0;background:transparent;font-size:calc(var(--rowf) + var(--dfs))}
 /* どのカテゴリでも、矢印の絵の右端（線の太さを含む）を、行の右端のアウトラインの数の右端（行の右端から10、iPhone は14）にそろえる（1.45、未分類も同じにしたのは 1.46） */
 .qform .go{margin-right:-1.28px}
 @media (max-width:759px){ .qform .go{margin-right:2.72px} }
 /* ===== 一覧の行（1.47） ===== */
 .lst{display:flex;flex-direction:column;align-self:stretch;margin:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
-.lst>.li{position:relative;display:flex;align-items:center;gap:0;width:100%;min-height:var(--rowh);margin:0;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:calc(var(--rowf) + var(--dfs));font-weight:400;line-height:1.5;text-align:left}
+.lst>.li{position:relative;display:flex;align-items:center;gap:0;width:100%;min-height:var(--rowh);margin:0;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:calc(var(--rowf) + var(--dfs));font-weight:var(--te-regular);line-height:1.5;text-align:left}
 .lst>.li+.li::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
 .lst>button.li:hover{background:var(--sunken)}
 .lst>button.li:disabled{opacity:.5;cursor:default}
 .lst>.li:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
 .li .lt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.li .r{flex:none;display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding-left:12px;color:var(--muted);font-size:12px;white-space:nowrap}
+.li .r{flex:none;display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding-left:12px;color:var(--muted);font-size:14px;white-space:nowrap}
 .li .chev{flex:none;width:16px;height:16px;margin-right:-4px;color:var(--muted)}
 .lst>.li.dan{color:var(--danger)}
 /* 右の文字が収まらないときは、次の行に回す（ファイル名・同期の状態） */
@@ -909,11 +909,11 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .li .sgo svg{width:16px;height:16px}
 /* 文字の大きさ・配色：縦線で区切ったカプセル。選んでいるものは背景を薄い灰色に */
 .seg,.sheet.panel .seg{display:flex;align-self:stretch;flex-wrap:nowrap;gap:0;height:var(--rowh);max-width:none;margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
-.seg button,.sheet.panel .seg button{position:relative;flex:1 1 auto;height:100%;min-height:0;min-width:0;padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--fg2);font-size:14px;font-weight:400;white-space:nowrap}
+.seg button,.sheet.panel .seg button{position:relative;flex:1 1 auto;height:100%;min-height:0;min-width:0;padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--fg2);font-size:14px;font-weight:var(--te-regular);white-space:nowrap}
 .seg button+button::before{content:"";position:absolute;left:0;top:25%;bottom:25%;width:1px;background:var(--sep)}
 .seg button[aria-pressed="true"]::before,.seg button[aria-pressed="true"]+button::before{display:none}
 .seg button:hover,.sheet.panel .seg button:hover{color:var(--fg)}
-.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:var(--sunken);color:var(--fg);font-weight:700;border-bottom:0}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"]{background:var(--sunken);color:var(--fg);font-weight:var(--te-emphasis);border-bottom:0}
 .seg button:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
 /* 以前の版 */
 .vlist{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -922,7 +922,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .vlist .vrow:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
 .vlist .vopen{padding:0 12px 12px;background:var(--sunken)}
 .vlist .vopen .vprev{margin:0;background:var(--surface);border-radius:5px}
-.vlist>.li.vgo{position:relative;display:flex;align-items:center;width:100%;min-height:var(--rowh);margin:0;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:calc(var(--rowf) + var(--dfs));font-weight:700;text-align:left}
+.vlist>.li.vgo{position:relative;display:flex;align-items:center;width:100%;min-height:var(--rowh);margin:0;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:calc(var(--rowf) + var(--dfs));font-weight:var(--te-emphasis);text-align:left}
 .vlist>.li.vgo:hover{background:var(--sunken)}
 .vlist>.li.vgo:focus-visible{outline:2px solid var(--caret);outline-offset:-2px}
 /* アーカイブした項目 */
@@ -940,7 +940,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
   .sheet.panel{padding-left:16px;padding-right:16px}
   .seg button,.sheet.panel .seg button{padding:0 8px}
 }
-@media (max-width:359px){ .seg button,.sheet.panel .seg button{font-size:13px} }
+@media (max-width:359px){ .seg button,.sheet.panel .seg button{font-size:14px} }
 /* ===== 右クリックのメニュー（1.48）：ほかの一覧と同じ行の形 ===== */
 .ctx{min-width:220px;padding:0;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .ctx button{position:relative;display:flex;align-items:center;gap:0;min-height:var(--rowh);padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:calc(var(--rowf) + var(--dfs));text-align:left;white-space:nowrap}
@@ -994,13 +994,13 @@ body.nosel{-webkit-user-select:none;user-select:none}
 }
 @media (min-width:760px) and (max-width:1099px){ #listCol{width:clamp(268px, calc(100vw - 552px), 338px)} }
 .keys{border-top-color:var(--hair)}
-.mt,.mtv{font-weight:600}
+.mt,.mtv{font-weight:var(--te-emphasis)}
 
 /* 左の列のカテゴリ */
 .si{border-radius:4px}
 .si.on{background:var(--sel);color:var(--selfg)}
 .si.on .n{color:var(--selmut)}
-.dash,.dash:hover{justify-content:flex-start;min-height:34px;margin-top:4px;padding:0 10px;border:0;color:var(--muted);font-weight:400}
+.dash,.dash:hover{justify-content:flex-start;min-height:34px;margin-top:4px;padding:0 10px;border:0;color:var(--muted);font-weight:var(--te-regular)}
 .dash:hover{background:var(--sunken);color:var(--fg)}
 .archlink{border-top-color:var(--hair)}
 
@@ -1016,7 +1016,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .row.on{background:var(--sel);border-radius:4px}
 .row.on .rmain,.row.on .rt{color:var(--selfg)}
 .row.on .ex,.row.on .rbtn,.row.on .rsub{color:var(--selmut)}
-.row.on .rt{font-weight:500}
+.row.on .rt{font-weight:var(--te-emphasis)}
 /* 新規メモは一覧の行から分離。文字と入力時の寸法・iPhoneの拡大防止指定は維持する。 */
 :root{--memo-create-placeholder:#636C6D}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--memo-create-placeholder:#929D9F}}
@@ -1029,7 +1029,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .sheet>.category-create{display:flex;align-items:center;gap:8px;flex:none;min-height:var(--rowh);margin:0;padding:0 10px;box-sizing:border-box;border:0;border-radius:5px;background:var(--sunken)}
 .sheet>.category-create input,.sheet>.category-create input:focus{flex:1;min-width:0;width:100%;height:var(--rowh);margin:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--fg);font-size:calc(var(--rowf) + var(--dfs));outline:none}
 .sheet>.category-create input::placeholder{color:var(--memo-create-placeholder);opacity:1}
-.sheet>.category-create .category-add{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--fg2);font:400 14px/1.6 var(--wu-font);white-space:nowrap}
+.sheet>.category-create .category-add{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--fg2);font:var(--te-regular) 14px/1.6 var(--wu-font);white-space:nowrap}
 .sheet>.category-create .category-add:disabled{color:var(--memo-create-placeholder);opacity:.65;cursor:default}
 .sheet>.category-create .category-add:focus-visible{outline:2px solid var(--caret);outline-offset:2px}
 .sheet>.category-create:focus-within{box-shadow:inset 0 0 0 1px var(--line2)}
@@ -1061,11 +1061,11 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .sheet.panel .pgroup .msg:empty{display:none}
 /* 文字の大きさ・配色：文字を横に並べ、選んでいるものだけ濃い灰色の地に白い文字 */
 .seg,.sheet.panel .seg{height:40px;align-items:center;gap:4px;border:0;border-top:1px solid var(--fg);border-bottom:1px solid var(--hair);border-radius:0;background:transparent;overflow:visible}
-.seg button,.sheet.panel .seg button{flex:none;height:28px;padding:0 10px;border-radius:4px;background:transparent;color:var(--fg2);font-weight:400}
+.seg button,.sheet.panel .seg button{flex:none;height:28px;padding:0 10px;border-radius:4px;background:transparent;color:var(--fg2);font-weight:var(--te-regular)}
 .seg button:first-child,.sheet.panel .seg button:first-child{margin-left:-10px}
 .seg button+button::before{display:none}
 .seg button:hover,.sheet.panel .seg button:hover{background:var(--sunken);color:var(--fg)}
-.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--sel);color:var(--selfg);font-weight:700}
+.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--sel);color:var(--selfg);font-weight:var(--te-emphasis)}
 /* 以前の版 */
 .vlist{border:0;border-top:1px solid var(--fg);border-radius:0;background:transparent}
 .vlist .vrow{padding:8px 0;border-bottom:1px solid var(--hair)}
@@ -1114,15 +1114,15 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .alist .arow{padding:6px 2px 6px 10px}
 .arow .aback{margin-right:0}
 /* ===== 1.56：選んでいるものは太字にせず、地の色だけで示す ===== */
-.si.on,.si.on .n,.archlink.on,.tab.on,.row.on .rt,.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{font-weight:400}
+.si.on,.si.on .n,.archlink.on,.tab.on,.row.on .rt,.seg button[aria-pressed="true"],.sheet.panel .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{font-weight:var(--te-regular)}
 /* ===== 1.57：アーカイブの入口 ===== */
 /* 左の列：カテゴリ一覧とアーカイブを薄い線で区別する */
-#side .archlink{position:relative;display:flex;align-items:center;gap:6px;min-height:34px;margin-top:17px;padding:5px 10px;border:0;border-radius:4px;background:transparent;color:var(--fg2);font-size:14px;font-weight:400}
+#side .archlink{position:relative;display:flex;align-items:center;gap:6px;min-height:34px;margin-top:17px;padding:5px 10px;border:0;border-radius:4px;background:transparent;color:var(--fg2);font-size:14px;font-weight:var(--te-regular)}
 #side .archlink::before{content:"";position:absolute;left:0;right:0;top:-9px;height:1px;background:var(--hair)}
 #side .archlink svg{flex:none;color:var(--muted)}
 #side .archlink .an{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #side .archlink:hover{background:var(--hov)}
-#side .archlink.on,#side .archlink.on:hover{background:var(--sel);color:var(--fg);font-weight:400}
+#side .archlink.on,#side .archlink.on:hover{background:var(--sel);color:var(--fg);font-weight:var(--te-regular)}
 /* カテゴリの見出し・各カテゴリ・アーカイブの件数は右端を共通化。 */
 #side>:is(.ph,.si){padding-right:10px}
 #side>:is(.ph,.si)>.n{flex:0 0 auto;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
@@ -1181,7 +1181,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 <style>
 /* Writing apps: minimal settings menu and toolbar rules */
 .tools button.menu-icon svg,button.tb.menu-icon svg,.bar .ib svg{width:16px;height:16px}
-.writing-settings-menu{position:fixed;z-index:65;display:flex;flex-direction:column;box-sizing:border-box;width:276px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--paper,var(--surface,Canvas));color:var(--ink,var(--fg,CanvasText));border:1px solid var(--edge,var(--line,#CDD2D3));border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:6px 0;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;writing-mode:horizontal-tb}
+.writing-settings-menu{position:fixed;z-index:65;display:flex;flex-direction:column;box-sizing:border-box;width:276px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--paper,var(--surface,Canvas));color:var(--ink,var(--fg,CanvasText));border:1px solid var(--edge,var(--line,#CDD2D3));border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:6px 0;font:var(--te-regular) 14px/1.4 var(--wu-ui-font);writing-mode:horizontal-tb}
 .writing-settings-menu[hidden]{display:none!important}
 #writingSettingsSubmenu{z-index:66}
 .writing-settings-menu .wsm-item{display:flex;flex:0 0 auto;align-items:center;box-sizing:border-box;width:100%;min-height:32px;gap:0;padding:5px 14px 5px 8px;margin:0;background:transparent;color:inherit;border:0;border-radius:0;cursor:pointer;font:inherit;text-align:left;white-space:normal}
@@ -1189,7 +1189,7 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .writing-settings-menu .wsm-item:focus{outline:none}
 .writing-settings-menu[data-keyboard] .wsm-item:focus{outline:2px solid currentColor;outline-offset:-2px}
 .writing-settings-menu .wsm-item:disabled{opacity:.5;cursor:default}
-.wsm-check{flex:0 0 24px;text-align:center;font-size:13px}
+.wsm-check{flex:0 0 24px;text-align:center;font-size:14px}
 .wsm-label{flex:1;min-width:0;overflow-wrap:anywhere}
 .wsm-arrow{margin-left:20px;color:var(--muted,GrayText)}
 .wsm-separator{flex:0 0 1px;height:1px;background:var(--edge,var(--line,#CDD2D3));margin:6px 0}
@@ -1199,16 +1199,16 @@ body.nosel{-webkit-user-select:none;user-select:none}
 :root :is(.ov,.overlay,.scrim,#scrim):has(> :is(.sheet,.modal,.panel,.dlg) > .common-help-table){padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table){display:flex;flex-direction:column;box-sizing:border-box;width:min(960px,100%);max-width:960px;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - max(24px,env(safe-area-inset-bottom,0px)));overflow-y:auto;padding:20px;gap:12px;border:0;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.18)}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) > :is(.phead,.top,.shead),:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) .shead{display:flex;width:100%;flex:0 0 auto;min-height:32px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;margin:0;padding:0;border:0}
-:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) h2{margin:0;padding:0;border:0;font:400 18px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--fg,var(--ink,CanvasText))}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) h2{margin:0;padding:0;border:0;font:var(--te-emphasis) 18px/1.45 var(--wu-ui-font);color:var(--fg,var(--ink,CanvasText))}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) button[aria-label="閉じる"]{width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px;padding:0;margin:0;border:0;background:transparent;color:var(--muted,GrayText);border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) button[aria-label="閉じる"]:hover{background:var(--pill,var(--hov,var(--sunken,rgba(128,128,128,.12))))}
-:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table{flex:0 0 auto;width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;border:0; font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;font-feature-settings:normal;color:var(--fg,var(--ink,CanvasText))}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table{flex:0 0 auto;width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;border:0; font:var(--te-regular) 16px/1.6 var(--wu-ui-font);font-feature-settings:normal;color:var(--fg,var(--ink,CanvasText))}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table :is(th,td){font:inherit;vertical-align:top;text-align:left;padding:9px 0;border:0;border-bottom:1px solid var(--hair);white-space:normal;overflow-wrap:anywhere;word-break:normal}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table th{width:180px;padding-right:12px;color:var(--muted,GrayText)}
 @media(max-width:600px){:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table th{width:34%}}
 :root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table tr:last-child > *{border-bottom:0}
-:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-license{font-size:12px;line-height:1.6;color:var(--muted,GrayText);margin:0;padding:0;flex:0 0 auto}
-.writing-settings-menu .wsm-version{flex:0 0 auto;margin:4px 0 0;padding:6px 14px 4px 32px;font:400 12px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--muted,GrayText);user-select:text}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-license{font-size:14px;line-height:1.6;color:var(--muted,GrayText);margin:0;padding:0;flex:0 0 auto}
+.writing-settings-menu .wsm-version{flex:0 0 auto;margin:4px 0 0;padding:6px 14px 4px 32px;font:var(--te-regular) 14px/1.5 var(--wu-ui-font);color:var(--muted,GrayText);user-select:text}
 #docsPanel .common-settings #settings-data,#docsPanel .common-settings #settings-help,#docsPanel .common-settings #settings-version,#docsPanel .common-settings #syncGroup>h3{display:none!important}
 .common-settings .cm-group>h3:only-child{display:none}
 </style>
@@ -1564,7 +1564,7 @@ function createWritingSettingsMenu(o){
 #top,#top :is(button,input),#mhead,#mhead button,#sbar,#sbar :is(button,input){font-family:var(--f-toolbar)}
 </style>
 <style id="app-visual-style">
-/* UI typography only. Note content (.mt/.mb/.tx) retains its writing font and line metrics. */
+/* UI typography and pane rhythm. Editor line-height and row geometry are maintained. */
 :root :is(#top,#side,#listCol,#mhead,#sbar,.sheet,.ctx,.keys,.mempty,.outline-copy-bar){font-family:var(--wu-ui-font);font-feature-settings:"palt"}
 :root #top{background:var(--wu-toolbar)}
 @media screen{:root body::before{background:var(--wu-toolbar)}}
@@ -1574,6 +1574,80 @@ function createWritingSettingsMenu(o){
 :root #top .search{height:var(--wu-search-height)}
 :root .row+.row::before,:root #side .archlink::before{background:var(--wu-hair)}
 @media(min-width:760px) and (pointer:fine){:root{--rowh:var(--wu-list-row-desktop)}}
+
+/* Approved Kousei palette and typography: 14 / 16 / 18 px, W3 / W4.
+   Text with author-applied bold or italic retains its formatting. */
+@font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W3");font-style:normal;font-weight:300}
+@font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W4");font-style:normal;font-weight:400}
+@font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W6");font-style:normal;font-weight:700}
+:root[lang]{
+ --te-regular:300;--te-emphasis:400;
+ --wu-ui-font:"Writing Hiragino Sans","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
+ --wu-font:var(--wu-ui-font);--font:var(--wu-ui-font);--f-toolbar:var(--wu-ui-font);
+ --fs:16px;--ts:18px;--rowf:16px;
+ font-synthesis:none;
+}
+:root[lang][data-theme="light"]{
+ --bg:#F8F8F8;--surface:#FCFCFC;--sunken:#F0F0F0;--weak:#EAEAEA;
+ --line:#D5D5D5;--line2:#C6C6C6;--hair:#E1E1E1;--sep:#E1E1E1;
+ --wu-toolbar:#F8F8F8;--wu-hover:#F0F0F0;--wu-selected:#EAEAEA;
+ --fg:#1D2224;--fg2:#3A4244;--muted:#4C5557;--on:#FCFCFC;
+}
+@media(prefers-color-scheme:light){:root[lang]:not([data-theme]){
+ --bg:#F8F8F8;--surface:#FCFCFC;--sunken:#F0F0F0;--weak:#EAEAEA;
+ --line:#D5D5D5;--line2:#C6C6C6;--hair:#E1E1E1;--sep:#E1E1E1;
+ --wu-toolbar:#F8F8F8;--wu-hover:#F0F0F0;--wu-selected:#EAEAEA;
+ --fg:#1D2224;--fg2:#3A4244;--muted:#4C5557;--on:#FCFCFC;
+}}
+:root[lang][data-theme="dark"]{--fg2:#D0D2CE;--muted:#A6AFB0}
+@media(prefers-color-scheme:dark){:root[lang]:not([data-theme]){--fg2:#D0D2CE;--muted:#A6AFB0}}
+:root[lang] body{font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(body,button,input,textarea,select){font-family:var(--wu-ui-font)}
+:where(:root[lang]) :where(h1,h2,h3,h4,h5,h6,b,strong,th){font-weight:var(--te-emphasis)}
+/* The three panes share the readable list hierarchy; selection still has its own pale background. */
+:root[lang] :is(#side,#listCol) .ph{font-size:16px;font-weight:var(--te-emphasis)}
+:root[lang] :is(.ph .n,.si .n,.tab .n,.ex,.mdate,.rsub,.status,.hidebar,.keys,.memo-image .missing,.tog,.sheet .foot,.arow .ap,.vrow .vm,.li .r,.pick button .n){font-size:14px;font-weight:var(--te-regular)}
+:root[lang] :is(#side .si,#side .archlink){font-size:16px;font-weight:var(--te-regular)}
+:root[lang] .tab{font-size:14px;font-weight:var(--te-regular)}
+:root[lang] .tab.on{font-weight:var(--te-emphasis)}
+:root[lang] .rt{font-size:16px;font-weight:var(--te-emphasis)}
+:root[lang] .rt.none{font-weight:var(--te-regular)}
+:root[lang] .row.on .rt:not(.none){font-weight:var(--te-emphasis)}
+:root[lang] :is(.qform input,.qform input:focus){font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(.mt,.mtv){font-size:18px;font-weight:var(--te-emphasis)}
+:root[lang] :is(.mb,.mbv,.tx){font-size:16px;font-weight:var(--te-regular);color:var(--fg)}
+:root[lang] .row2.done .tx{color:var(--muted)}
+:root[lang] .tx{font-synthesis:style}
+:root[lang] .tx :is(b,strong){font-weight:700}
+:root[lang] .tx :is(i,em){font-style:italic}
+:root[lang] :is(#top,#sbar) .search input{font-size:14px;font-weight:var(--te-regular)}
+:root[lang] :is(.wtools .tb,.ftools) :is(.g-b,.g-i,.g-s){font-size:16px!important}
+:root[lang] :is(.wtools .tb,.ftools) .g-i{font-family:Georgia,"Times New Roman",serif}
+/* All menu, help and dialog typography follows Kousei, leaving shared pins intact. */
+:root[lang] :is(.writing-settings-menu,.sheet,.ctx,.history-v2-dialog,.writing-history-panel,.toast,.history-v2-toast){font-family:var(--wu-ui-font);font-weight:var(--te-regular)}
+:root[lang] :is(.writing-settings-menu .wsm-item,.writing-settings-menu .wsm-label,.writing-settings-menu .wsm-check,.writing-settings-menu .wsm-version,.ctx button){font-size:14px;font-weight:var(--te-regular)}
+:root[lang] :is(.sheet,.common-settings,.history-v2-dialog,.writing-history-panel) h2,:root[lang] .common-settings #m-title,:root[lang] .sheet.panel:has(>.common-help-table) h2,:root[lang] .wu-delete-confirm h2{font-family:var(--wu-ui-font);font-size:18px;font-weight:var(--te-emphasis)}
+:root[lang] :is(.sheet,.common-settings,.history-v2-dialog,.writing-history-panel) h3,:root[lang] .sheet.panel.common-settings .pgroup>h3{font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--te-emphasis)}
+:root[lang] :is(.sheet,.common-settings,.history-v2-dialog,.writing-history-panel) :is(.btn,.sb,.li,.cm-row,.seg button,.cm-theme button,.pick button,button.linkish){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(.sheet,.common-settings) :is(.seg button,.cm-theme button)[aria-pressed="true"]{font-weight:var(--te-emphasis)}
+:root[lang] .common-settings .cm-box>.cm-row{font:var(--te-regular) 16px/1.5 var(--wu-ui-font)}
+:root[lang] .common-settings :is(.cm-value,.cm-row .aux,.cm-row .r,.cm-label,.cm-note,.lt){font-size:14px;font-weight:var(--te-regular);font-family:var(--wu-ui-font)}
+:root[lang] .common-settings .cm-row:has(:is(#settings-last,#sync-last)),:root[lang] .common-settings .cm-row:has(:is(#settings-last,#sync-last)) :is(.cm-label,.lt){font-size:14px}
+:root[lang] .common-settings :is(.lglinks button,button.linkish){font-size:14px!important;font-weight:var(--te-regular)}
+:root[lang] .sheet :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=button]),textarea,select){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(.sheet .arow .at,.sheet .vrow .vt){font-size:16px;font-weight:var(--te-emphasis)}
+:root[lang] :is(.sheet p,.sheet .msg,.sheet .vprev,.empty,.mempty,.abanner,.copybox){font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(.sheet .small,.sheet.panel .foot,.common-help-license){font-size:14px;font-weight:var(--te-regular)}
+:root[lang] .sheet>.common-help-table,:root[lang] .sheet>.common-help-table :is(th,td){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(.history-v2-dialog,.writing-history-panel) :is(button,p,summary,.history-v2-preview){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--te-regular)}
+:root[lang] :is(.history-v2-dialog,.writing-history-panel) section p{font-size:14px}
+:root[lang] .wu-delete-confirm :is(.cbtns,.dact,.modal-actions) button:is(.go,.pri,.danger){font-weight:var(--te-regular)!important}
+:root[lang] :is(.toast,.history-v2-toast) button{font-size:14px;font-family:var(--wu-ui-font);font-weight:var(--te-emphasis)}
+/* Keep the existing iPhone anti-zoom rule; tablet/desktop toolbar search is 14px. */
+@media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){
+ :root[lang] :is(#top,#sbar) .search input{font-size:16px!important}
+}
+
 </style>
 </head>
 <body>
@@ -1684,7 +1758,7 @@ function createWritingSettingsMenu(o){
 <script>
 (function(){
 'use strict';
-var VERSION='1.63.32';
+var VERSION='1.63.33';
 var NARROW=window.matchMedia('(max-width: 759px)');
 /* 左にカテゴリの列が出る広い画面（ここでだけ、つまみで掴んだメモをカテゴリへ移せる） */
 var WIDE=window.matchMedia('(min-width: 1100px)');
@@ -4384,7 +4458,7 @@ var darkMQ=window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null
 function applyTheme(){
   var t=pref('theme'); if(t==='light'||t==='dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme');
   var meta=document.querySelector('meta[name="theme-color"]'), dark=t==='dark' || (t!=='light' && darkMQ && darkMQ.matches);
-  if(meta) meta.setAttribute('content', dark ? '#131718' : '#F5F6F6');
+  if(meta) meta.setAttribute('content', dark ? '#131718' : '#F8F8F8');
 }
 if(darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme);
 /* 文字の大きさの設定は 1.59 でなくした。以前に選んでいた値は消す */
